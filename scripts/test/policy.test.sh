@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Feeds scripts/policy.sh resolved-model fixtures: one good service and one
+# violation per rule. Needs only jq and git.
+set -Eeuo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+policy=$here/../policy.sh
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+cd "$work"
+git init -q .
+mkdir -p stacks/demo
+: >exceptions.txt
+failures=0
+
+good='{"image":"nginx:1.27","restart":"unless-stopped","mem_limit":"128m","ports":[{"host_ip":"127.0.0.1","published":"8080"}]}'
+
+run_policy() {
+    jq -n --argjson svc "$1" '{services: {app: $svc}}' >model.json
+    "$policy" stacks/demo model.json exceptions.txt >/dev/null 2>&1
+}
+
+expect() {
+    local name=$1 want=$2 svc=$3 got=0
+    run_policy "$svc" || got=1
+    if [[ $got == "$want" ]]; then
+        echo "ok   $name"
+    else
+        echo "FAIL $name"
+        failures=$((failures + 1))
+    fi
+}
+
+mutate() { jq -c "$1" <<<"$good"; }
+
+expect "good service passes" 0 "$good"
+expect "digest-only pin passes" 0 "$(mutate '.image = "nginx@sha256:abc"')"
+expect "untagged image fails" 1 "$(mutate '.image = "nginx"')"
+expect "latest tag fails" 1 "$(mutate '.image = "nginx:latest"')"
+expect "registry port is not a tag" 1 "$(mutate '.image = "localhost:5000/nginx"')"
+expect "missing restart fails" 1 "$(mutate 'del(.restart)')"
+expect "missing mem_limit fails" 1 "$(mutate 'del(.mem_limit)')"
+expect "privileged fails" 1 "$(mutate '.privileged = true')"
+expect "public port fails" 1 "$(mutate '.ports = [{"host_ip":"0.0.0.0","published":"80"}]')"
+expect "unbound port fails" 1 "$(mutate '.ports = [{"published":"80"}]')"
+expect "host network fails" 1 "$(mutate '.network_mode = "host"')"
+expect "docker.sock mount fails" 1 "$(mutate '.volumes = [{"type":"bind","source":"/var/run/docker.sock","target":"/s"}]')"
+
+echo "network-host demo/app" >exceptions.txt
+expect "excepted host network passes" 0 "$(mutate '.network_mode = "host"')"
+echo "docker-sock demo/app" >exceptions.txt
+expect "excepted docker.sock passes" 0 "$(mutate '.volumes = [{"type":"bind","source":"/var/run/docker.sock","target":"/s"}]')"
+: >exceptions.txt
+
+: >stacks/demo/.env
+git add -f stacks/demo/.env
+expect "committed .env fails" 1 "$good"
+
+exit $((failures > 0))
