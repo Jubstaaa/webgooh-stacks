@@ -11,6 +11,11 @@
 # new file, installs it, runs `docker compose up -d --wait` and checks that no
 # service is down. A failure restores that stack's previous compose file and exits 1.
 # It never touches .env, volumes, other files of a stack or stacks outside the list.
+#
+# After the stacks it runs scripts/sync-cronicle.sh plan from that same commit against
+# the local Cronicle, with the key from a root-only env file rendered by
+# infisical-agent. Mode, URL and arguments are fixed here; without a key the step is
+# skipped. A failed plan is logged and exits 1, the stacks stay deployed.
 set -Eeuo pipefail
 umask 022
 
@@ -20,6 +25,8 @@ REPO_URL=${DEPLOY_STACKS_REPO:-https://github.com/Jubstaaa/webgooh-stacks.git}
 DOCKER=${DEPLOY_STACKS_DOCKER:-docker}
 LOCK=${DEPLOY_STACKS_LOCK:-/run/deploy-stacks.lock}
 WAIT_TIMEOUT=${DEPLOY_STACKS_WAIT_TIMEOUT:-180}
+SYNC_ENV=${DEPLOY_STACKS_CRONICLE_ENV:-/etc/webgooh-stacks/cronicle-sync.env}
+CRONICLE_LOCAL_URL=http://127.0.0.1:3012
 ALLOWED=$STATE/allowed
 PREVIOUS=$STATE/previous
 LOG=$STATE/deploy.log
@@ -93,6 +100,30 @@ deploy_stack() {
     die "$stack: did not come up healthy"
 }
 
+run_cronicle_plan() (
+    unset CRONICLE_API_KEY NOTIFY_EMAIL
+    # shellcheck source=/dev/null
+    [[ ! -f $SYNC_ENV ]] || . "$SYNC_ENV"
+    if [[ -z ${CRONICLE_API_KEY:-} ]]; then
+        echo "sync skipped: no key"
+        exit 0
+    fi
+    export CRONICLE_API_KEY NOTIFY_EMAIL
+    CRONICLE_URL=$CRONICLE_LOCAL_URL exec "$work/release/scripts/sync-cronicle.sh" plan
+)
+
+at_release() { git -C "$work" cat-file -e "$sha:$1" 2>/dev/null; }
+
+sync_cronicle() {
+    if ! at_release jobs/events || ! at_release scripts/sync-cronicle.sh; then
+        log "cronicle sync skipped: no jobs at $sha"
+        return 0
+    fi
+    mkdir "$work/release"
+    git -C "$work" archive "$sha" jobs scripts/sync-cronicle.sh | tar -x -C "$work/release"
+    run_cronicle_plan 2>&1 | while IFS= read -r line; do log "cronicle $line"; done
+}
+
 main() {
     local stack
     local -a stacks
@@ -109,6 +140,7 @@ main() {
         [[ $stack =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid stack name in $ALLOWED"
         deploy_stack "$stack"
     done
+    sync_cronicle || die "cronicle plan failed, the stacks are deployed"
     log "done $sha"
 }
 

@@ -2,8 +2,9 @@
 # Exercises scripts/deploy-stacks.sh against a throwaway /opt tree and a local git
 # repository standing in for GitHub, with a fake docker on PATH. Covers input
 # validation, the main-only rule, the no-op adoption, install, validation failure,
-# rollback, untouched files, the allow-list and the deploy lock. Touches nothing
-# outside its temp dir.
+# rollback, untouched files, the allow-list, the deploy lock and the Cronicle plan
+# step (against a stub sync committed to that repository). Touches nothing outside
+# its temp dir.
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -37,6 +38,7 @@ export DEPLOY_STACKS_OPT=$opt
 export DEPLOY_STACKS_DOCKER=$bin/docker
 export DEPLOY_STACKS_LOCK=$work/deploy.lock
 export DEPLOY_STACKS_REPO=$repo
+export DEPLOY_STACKS_CRONICLE_ENV=$work/cronicle-sync.env
 export FAKE_STATE=$work
 export PATH=$bin:$PATH
 
@@ -151,5 +153,54 @@ exec 8>"$DEPLOY_STACKS_LOCK"
 flock -n 8
 expect "refuses while another deploy holds the lock" 1 "$sha_beta"
 flock -u 8
+
+echo "--- Cronicle plan step"
+# commit_sync <version>: a stub sync that records how it was called; prints the sha
+commit_sync() {
+    mkdir -p "$repo/scripts" "$repo/jobs/events"
+    echo '{"title":"stub"}' >"$repo/jobs/events/stub.json"
+    cat >"$repo/scripts/sync-cronicle.sh" <<STUB
+#!/usr/bin/env bash
+printf '%s|%s|%s\n' "\$*" "\$CRONICLE_URL" "\${CRONICLE_API_KEY:+key}" >>"\$FAKE_STATE/sync.log"
+echo "plan from stub $1"
+[[ ! -e \$FAKE_STATE/plan-fails ]]
+STUB
+    chmod +x "$repo/scripts/sync-cronicle.sh"
+    git -C "$repo" add -A
+    git -C "$repo" commit -qm "sync $1"
+    git -C "$repo" rev-parse HEAD
+}
+sync_calls() { cat "$work/sync.log" 2>/dev/null | grep -c . || true; }
+
+commit alpha v1 >/dev/null
+sha_sync=$(commit_sync v1)
+commit_sync v2 >/dev/null
+expect "deploys without the Cronicle env file" 0 "$sha_sync"
+assert "missing env file skips the plan" grep -q "cronicle sync skipped: no key" "$opt/stacks/deploy.log"
+assert "missing env file never runs the sync" test "$(sync_calls)" = 0
+
+printf "CRONICLE_API_KEY=''\nNOTIFY_EMAIL='ops@example.invalid'\n" >"$DEPLOY_STACKS_CRONICLE_ENV"
+expect "deploys with an empty key" 0 "$sha_sync"
+assert "empty key never runs the sync" test "$(sync_calls)" = 0
+
+printf "CRONICLE_API_KEY='secret-key-1234'\nNOTIFY_EMAIL='ops@example.invalid'\nCRONICLE_URL='https://elsewhere.invalid'\n" >"$DEPLOY_STACKS_CRONICLE_ENV"
+expect "deploys and plans with a key" 0 "$sha_sync"
+assert "runs the sync once" test "$(sync_calls)" = 1
+assert "runs plan with fixed args, the local URL and the key" test "$(cat "$work/sync.log")" = "plan|http://127.0.0.1:3012|key"
+assert "runs the sync of the deployed commit" grep -q "cronicle plan from stub v1" "$work/out.log"
+assert "logs the plan" grep -q "cronicle plan from stub v1" "$opt/stacks/deploy.log"
+assert "key never reaches the output" test "$(cat "$work/out.log" "$opt/stacks/deploy.log" | grep -c secret-key-1234)" = 0
+assert "finishes after the plan" grep -q "done $sha_sync" "$opt/stacks/deploy.log"
+
+touch "$work/plan-fails"
+expect "a failed plan fails the run" 1 "$sha_sync"
+assert "reports the failed plan" grep -q "FAILED $sha_sync: cronicle plan failed, the stacks are deployed" "$opt/stacks/deploy.log"
+assert "keeps the deployed stacks" test "$(installed beta)" = v2
+rm "$work/plan-fails"
+
+: >"$work/sync.log"
+expect "rolls back to a commit without jobs" 0 "$sha1"
+assert "commit without jobs skips the plan" grep -q "cronicle sync skipped: no jobs at $sha1" "$opt/stacks/deploy.log"
+assert "commit without jobs never runs the sync" test "$(sync_calls)" = 0
 
 exit $((failures > 0))
