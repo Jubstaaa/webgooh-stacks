@@ -121,6 +121,8 @@ Generate a dedicated key pair on a trusted machine (`ssh-keygen -t ed25519 -f st
 restrict,command="/usr/local/bin/deploy-stacks" ssh-ed25519 <public key> webgooh-stacks-deploy
 ```
 
+Set the repository variable `STACKS_DEPLOY` to `true` last, once the script, the allow-list, the key line and the three secrets are in place: the deploy job is skipped until then.
+
 `restrict` disables pty, forwarding and agent use. To rotate: add the new line, update the secret, deploy, remove the old line.
 
 The host script is a copy installed by hand, deliberately not by the deploy: a release that could replace its own forced command would turn the deploy key into root on the host. After a pull request changes `scripts/deploy-stacks.sh`, reinstall it from `main` and check with `cmp /usr/local/bin/deploy-stacks scripts/deploy-stacks.sh`.
@@ -134,7 +136,9 @@ The host script is a copy installed by hand, deliberately not by the deploy: a r
 | `STACKS_DEPLOY_SSH_KEY` | repository secret | Private key for the forced command. Only the public half exists on the host. |
 | per-stack keys | Infisical, rendered to `/opt/<stack>/.env` | Listed in each stack's `.env.example`. |
 
-The three repository secrets belong to the `Production` environment, which is restricted to `main`.
+| `STACKS_DEPLOY` | repository variable | Set to `true` to enable the deploy job. While unset, pushes to `main` skip the deploy and stay green. |
+
+The three secrets belong to the `Production` environment, which is restricted to `main`.
 
 ## License
 
