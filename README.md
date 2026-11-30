@@ -53,8 +53,16 @@ The event `EnglishCentral lesson booking` was `EnglishCentral ders rezervasyonu`
 | Job | Needs |
 | --- | --- |
 | `droplet backup` | `/root/.config/rclone/rclone.conf` on the host (crypt passwords in Infisical `droplet-deploy` / `prod` / `/backups`), the SSH key `/opt/cronicle/data/.ssh/host_key`. |
+| `glitchtip backup` | The restricted key `/opt/cronicle/data/.ssh/glitchtip_backup_key` and its `authorized_keys` entry (steps above); `/opt/glitchtip/backup.sh` on the host. |
 | `brief weekly` | `BRIEF_GH_TOKEN` in the Cronicle container environment (Infisical `/cronicle`). |
 | `EnglishCentral lesson booking` | `EC_EMAIL`, `EC_PASSWORD`, `EC_BOT_ENV` in `/opt/cronicle/data/scripts/ec-bot/.env` on the host. |
+
+One-time steps for the `glitchtip backup` job, as root on the host. The job ships disabled (`enabled: 0`) and stays that way until the key exists:
+
+1. `ssh-keygen -t ed25519 -N '' -C cronicle-glitchtip-backup -f /opt/cronicle/data/.ssh/glitchtip_backup_key`, with the same owner and mode as `host_key` in that directory.
+2. Add to `/root/.ssh/authorized_keys`: `restrict,command="/opt/glitchtip/backup.sh" <contents of glitchtip_backup_key.pub>`. The key can then run that one script and nothing else.
+3. Test it from the Cronicle container or the host: `ssh -i /opt/cronicle/data/.ssh/glitchtip_backup_key root@host.docker.internal` must run `backup.sh` and print `backup ok`.
+4. Open a pull request that sets `"enabled": 1` in `jobs/events/glitchtip-backup.json`; the next sync enables the event.
 
 One-time steps for the owner in the Cronicle admin UI: create an API key named `stacks-sync` with only the privileges `create_events` and `edit_events`, and store it as the repository secret `CRONICLE_API_KEY` together with `NOTIFY_EMAIL`. The sync reaches Cronicle at `https://cron.webgooh.tech`, which sits behind Cloudflare Access, so the runner needs a service token or a bypass for `/api/app/*`; this is not wired into the deploy workflow yet.
 

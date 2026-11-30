@@ -73,7 +73,17 @@ Compose changes ship through this repository (see the root README). Helper files
 
 ### Backup and restore
 
-`backup.sh` runs `pg_dump -Fc`, verifies the dump with `pg_restore --list` and keeps the last 7 files. It is meant to run as a Cronicle job `glitchtip backup` nightly, 15 minutes before `droplet backup`, with the same failure notification (the job is not defined yet); the tar of `/opt` then carries the dump into the encrypted off-host copy. The script uses `docker exec`, so the job must run on the host with Docker access.
+`backup.sh` runs `pg_dump -Fc`, verifies the dump with `pg_restore --list` and keeps the last 7 files. The `/opt` tar of `droplet backup` then carries the dumps into the encrypted off-host copy.
+
+Status: the Cronicle job `glitchtip backup` does not exist yet. Its definition is `jobs/events/glitchtip-backup.json`, disabled until the restricted key below exists. `backup.sh` uses `docker exec`, so the job runs on the host over SSH, like `droplet backup`.
+
+Least-privilege option: do not reuse the root key of `droplet backup`. Create a separate key whose `authorized_keys` entry can run only this script:
+
+```
+restrict,command="/opt/glitchtip/backup.sh" ssh-ed25519 <public key> cronicle-glitchtip-backup
+```
+
+The one-time steps are in the root README (Cronicle jobs).
 
 Restore:
 
