@@ -1,15 +1,140 @@
 # webgooh-stacks
 
-Compose definitions of third-party ready-made stacks that run on one shared server under `/opt/<stack>`, managed as code.
+Compose definitions of third-party ready-made stacks that run on one shared server under `/opt/<stack>`, managed as code. Changes go through a pull request, a validation gate and an automatic deploy with rollback. Nobody edits the compose files on the server.
+
+## Features
+
+```mermaid
+flowchart LR
+    PR[Pull request] --> CI[CI gate<br/>compose config, policy, gitleaks]
+    CI --> M[Merge to main]
+    M --> W[deploy workflow<br/>gate again, sha only]
+    W -->|forced command| H[deploy-stacks on the host]
+    H -->|git fetch of that sha from GitHub| R[Release]
+    R --> S[/opt/stack/docker-compose.yml<br/>up -d --wait/]
+    S -->|failure| B[Previous compose restored]
+```
+
+- **Policy gate.** Every stack is resolved with `docker compose config` and checked: published ports bound to `127.0.0.1`, no `privileged`, no `network_mode: host` and no `docker.sock` mount unless listed in `scripts/policy-exceptions.txt`, images pinned by an explicit tag (never `latest`), `restart` and `mem_limit` set, no `.env`, `.pem` or `.key` committed. Gitleaks scans the full history.
+- **The key carries no payload.** The deploy key can run one script. The only input it accepts is a 40-hex commit sha. The host fetches that commit from the fixed repository URL itself and requires it to be on `main`, so a stolen key cannot ship arbitrary compose files.
+- **Narrow scope.** Only stacks named in the host allow-list are touched, and only their `docker-compose.yml`. `.env` (rendered by `infisical-agent`), data volumes, other files and other stacks are never modified.
+- **Adoption without churn.** A stack whose compose file is byte-identical to the installed one is skipped, so adopting a hand-installed stack is a no-op.
+- **Automatic rollback.** A new file is validated on the host, installed, brought up with `up -d --wait` and checked for stopped services. Any failure restores that stack's previous compose file and fails the run.
+- **Serialised and logged.** A host lock prevents parallel deploys; every deploy, skip, rollback and refusal is one line in `/opt/stacks/deploy.log`.
+- **Least privilege in CI.** The workflow runs only on pushes to `main` and on manual dispatch by the repository owner, in an environment restricted to `main`.
 
 ## Usage
 
-Each stack is a folder under `stacks/`: `docker-compose.yml`, a `.env.example` listing the keys of the host-only `.env`, and optional helper files. Run the gate locally before opening a pull request:
+### Add a stack
+
+1. Create `stacks/<name>/docker-compose.yml` and `stacks/<name>/.env.example`. The example lists the keys of the host-only `.env` with placeholder values. Published ports bind to `127.0.0.1`, every service has a pinned tag, `restart` and `mem_limit`.
+2. Run the gate locally: `scripts/check.sh`.
+3. On the host, as root: create `/opt/<name>`, let `infisical-agent` render `/opt/<name>/.env`, and add `<name>` on its own line to `/opt/stacks/allowed`. A stack that is not in that file is never deployed.
+4. Open a pull request. After the merge the deploy installs and starts it.
+
+A service that really needs host networking or the Docker socket gets one line in `scripts/policy-exceptions.txt`, for example `docker-sock beszel/beszel-agent`; the pull request review is the approval.
+
+### Stacks
+
+| Stack | What |
+| --- | --- |
+| `glitchtip` | Error tracking, Postgres 18 and GlitchTip 6 in one compose file. Setup and operation notes are in `stacks/glitchtip/README.md`. |
+
+`stacks/glitchtip/backup.sh` is run by Cronicle on the host from `/opt/glitchtip`. The deploy does not install helper files, only the compose file.
+
+## Development
 
 ```
-scripts/check.sh
-scripts/test/policy.test.sh
+scripts/check.sh                       # resolve every stack, enforce the policy (needs docker compose and jq)
+scripts/test/policy.test.sh            # one fixture per policy rule
+scripts/test/deploy-stacks.test.sh     # host script against a fake docker and a local git repository (needs flock)
+shellcheck scripts/*.sh scripts/test/*.sh stacks/*/*.sh
 ```
+
+| Path | Purpose |
+| --- | --- |
+| `stacks/<name>/` | One stack: compose file, `.env.example`, optional helpers. |
+| `scripts/check.sh` | The gate. Same script in CI and before each deploy. |
+| `scripts/policy.sh` | The stack policy on the resolved compose model. |
+| `scripts/policy-exceptions.txt` | Reviewed exceptions, `<rule> <stack>/<service>`. |
+| `scripts/deploy-stacks.sh` | Host-side forced command. |
+| `scripts/test/` | Tests for the policy and the host script. |
+
+## Deployment
+
+Merges to `main` deploy through the forced command. The run fails if a stack did not come up healthy and was rolled back.
+
+### Roll back
+
+Automatic: a failed `up` or an unhealthy stack restores the previous compose file on the host and the run fails.
+
+Manual, to any commit already on `main`:
+
+```
+gh workflow run deploy.yml --repo Jubstaaa/webgooh-stacks --ref main -f ref=<commit-sha>
+gh run watch --repo Jubstaaa/webgooh-stacks
+```
+
+The host refuses commits that are not on `main`. Better is a revert pull request, which keeps `main` equal to what runs.
+
+### Emergency (GitHub or the deploy path is down)
+
+As root on the host, for one stack:
+
+```
+cp /opt/stacks/previous/<stack>.yml /opt/<stack>/docker-compose.yml
+docker compose --project-directory /opt/<stack> -p <stack> up -d --wait
+echo "$(date -u +%FT%TZ) MANUAL <stack> restored previous compose" >> /opt/stacks/deploy.log
+```
+
+Then fix `main` through a pull request. The next deploy overwrites the file with the one from `main`.
+
+## Host layout
+
+```
+/usr/local/bin/deploy-stacks   copy of scripts/deploy-stacks.sh, root 0755, installed by hand
+/opt/stacks/
+  allowed                      stack names the deploy may touch, one per line
+  deploy.log                   one line per deploy, skip, rollback and refusal
+  previous/<stack>.yml         compose file before the last change, for rollback
+/opt/<stack>/
+  docker-compose.yml           deploy-managed, never edit by hand
+  .env                         rendered by infisical-agent, root 0600, never in git
+  ...                          data and helper files, never touched by the deploy
+```
+
+Compose runs with `--project-directory /opt/<stack> -p <stack>`, so project and volume names are the ones a hand-run `docker compose` in that directory produces. Adopting a running stack therefore keeps its volumes.
+
+### Host installation
+
+As root on the host, once. The host needs `git`, `flock` and `docker compose`.
+
+```
+install -m 0755 scripts/deploy-stacks.sh /usr/local/bin/deploy-stacks
+install -d -m 0755 /opt/stacks
+printf 'glitchtip\n' > /opt/stacks/allowed
+```
+
+Generate a dedicated key pair on a trusted machine (`ssh-keygen -t ed25519 -f stacks-deploy -C webgooh-stacks-deploy -N ''`), keep the private half only as the secret `STACKS_DEPLOY_SSH_KEY`, and add this line to `/root/.ssh/authorized_keys` with the public half:
+
+```
+restrict,command="/usr/local/bin/deploy-stacks" ssh-ed25519 <public key> webgooh-stacks-deploy
+```
+
+`restrict` disables pty, forwarding and agent use. To rotate: add the new line, update the secret, deploy, remove the old line.
+
+The host script is a copy installed by hand, deliberately not by the deploy: a release that could replace its own forced command would turn the deploy key into root on the host. After a pull request changes `scripts/deploy-stacks.sh`, reinstall it from `main` and check with `cmp /usr/local/bin/deploy-stacks scripts/deploy-stacks.sh`.
+
+## Secrets and settings
+
+| Name | Where | What |
+| --- | --- | --- |
+| `STACKS_DEPLOY_HOST` | repository secret | Address of the host, used only by `deploy.yml`. |
+| `STACKS_DEPLOY_KNOWN_HOSTS` | repository secret | Pinned host key for that address (`ssh-keyscan -t ed25519 <host>`, verified out of band). |
+| `STACKS_DEPLOY_SSH_KEY` | repository secret | Private key for the forced command. Only the public half exists on the host. |
+| per-stack keys | Infisical, rendered to `/opt/<stack>/.env` | Listed in each stack's `.env.example`. |
+
+The three repository secrets belong to the `Production` environment, which is restricted to `main`.
 
 ## License
 

@@ -42,3 +42,6 @@ jobs:
 
             - name: Test the policy
               run: scripts/test/policy.test.sh
+
+            - name: Test the host deploy script
+              run: scripts/test/deploy-stacks.test.sh
