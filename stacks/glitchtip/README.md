@@ -73,7 +73,7 @@ Compose changes ship through this repository (see the root README). Helper files
 
 ### Backup and restore
 
-`backup.sh` runs `pg_dump -Fc`, verifies the dump with `pg_restore --list` and keeps the last 7 files. A Cronicle job `glitchtip backup` runs it nightly, 15 minutes before `droplet backup`, with the same failure notification; the tar of `/opt` then carries the dump into the encrypted off-host copy. The script uses `docker exec`, so the job must run on the host with Docker access.
+`backup.sh` runs `pg_dump -Fc`, verifies the dump with `pg_restore --list` and keeps the last 7 files. It is meant to run as a Cronicle job `glitchtip backup` nightly, 15 minutes before `droplet backup`, with the same failure notification (the job is not defined yet); the tar of `/opt` then carries the dump into the encrypted off-host copy. The script uses `docker exec`, so the job must run on the host with Docker access.
 
 Restore:
 
