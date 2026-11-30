@@ -1,20 +1,5 @@
-# Beszel (/opt/beszel) — system and container metrics, monitoring only.
-#
-# Replaces nothing: this cannot open a shell, stop a container or touch an image.
-# The agent reads the Docker socket to collect per-container CPU, memory and network
-# stats, and on request a container's logs and inspect info (Beszel's container
-# details, on by default since 0.13; CONTAINER_DETAILS=false on the hub turns it off).
-#
-# Hub is published on localhost only; the shared Caddy in /opt/proxy terminates
-# TLS with the *.webgooh.tech origin certificate and, via the cfonly snippet,
-# refuses anything that did not come through Cloudflare.
-#
-# Hub and agent talk over a unix socket in ./socket rather than a TCP port, so the
-# agent listens on no network interface at all.
 services:
     beszel:
-        # Pinned: :latest had already moved past the running version. Bump tag and
-        # digest together (docker buildx imagetools inspect henrygd/beszel:<tag>).
         image: henrygd/beszel:0.18.7@sha256:a849ad80814b6a1a3be665304dcace5d4854b3bed7bde4dd1227e8ce1b82d477
         container_name: beszel
         restart: unless-stopped
@@ -29,28 +14,7 @@ services:
         environment:
             APP_URL: https://metrics.webgooh.tech
             HEARTBEAT_URL: ${HEARTBEAT_URL}
-            # Takes the signed-in identity from the header Cloudflare Access sets
-            # on every request it passes, so the dashboard opens without a second
-            # login.
-            #
-            # This trusts a request header, which is only safe because two things
-            # hold: the cfonly snippet in /opt/proxy/Caddyfile aborts anything
-            # whose source is not a Cloudflare address, and Access overwrites this
-            # header itself on the hostname it guards. REMOVING THE ACCESS
-            # APPLICATION FROM metrics.webgooh.tech WOULD TURN THIS INTO AN
-            # OPEN DOOR: Cloudflare would then forward the request without setting
-            # the header, and a visitor could simply send their own. Keep the
-            # Access app, or drop this variable at the same time.
-            #
-            # The email must already exist as a Beszel user — no account is
-            # created on the fly. Password login is deliberately left enabled as
-            # the way back in if Access is ever misconfigured; the login form is
-            # unreachable from the internet anyway.
             TRUSTED_AUTH_HEADER: Cf-Access-Authenticated-User-Email
-            # A system belongs to whoever registered it, so everyone but that one
-            # account opened the dashboard to an empty page — the two other admins
-            # included, not just the shared read-only identity. Nothing here is
-            # per-person data worth partitioning: it is one box's CPU and memory.
             SHARE_ALL_SYSTEMS: 'true'
         ports:
             - "127.0.0.1:8090:8090"
@@ -58,18 +22,6 @@ services:
             - /opt/beszel/data:/beszel_data
             - /opt/beszel/socket:/beszel_socket
 
-    # Metrics, logs and inspect info only: no exec, no lifecycle control.
-    #
-    # The socket is a file bind mount, so a Docker daemon restart (package upgrade)
-    # leaves the agent holding the old inode and container stats stop silently.
-    # After upgrading docker: docker compose up -d --force-recreate beszel-agent.
-    #
-    # Talks to the hub over the shared unix socket rather than a TCP port, so the
-    # agent listens on no network interface. host networking is only so it can see
-    # the real interface counters.
-    #
-    # KEY is the hub public key (safe to commit); TOKEN is the universal
-    # registration token and lives in .env, chmod 600.
     beszel-agent:
         image: henrygd/beszel-agent:0.18.7@sha256:8874e2c53f9de5e063a6a80d6b617e20fa593ac5dc4eb4c6ce1f912f510f38f8
         container_name: beszel-agent

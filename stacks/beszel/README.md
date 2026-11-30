@@ -31,13 +31,21 @@ The keys are listed in `.env.example`.
 | `BESZEL_TOKEN` | Universal registration token the agent presents to the hub | generated in the hub |
 | `HEARTBEAT_URL` | URL the hub pings to report that it is alive | `https://example.invalid/ping` |
 
+### Notes moved from the compose comments
+
+- The agent only collects metrics, logs and inspect info; the hub option `CONTAINER_DETAILS=false` turns the details off.
+- `SHARE_ALL_SYSTEMS` makes every user see all systems; the data is one machine's CPU and memory.
+- Password login stays enabled as the way back in if Access is misconfigured; the login form is unreachable from the internet. The email in the Access header must already exist as a Beszel user.
+- `KEY` is the hub public key and safe to commit; `TOKEN` comes from `.env`.
+- Image bumps change tag and digest together.
+
 ### Access
 
 The hub is reached through the shared Caddy in `Jubstaaa/webgooh-proxy`, behind Cloudflare Access. `TRUSTED_AUTH_HEADER` takes the user from the `Cf-Access-Authenticated-User-Email` header, which is safe only while Access guards the hostname and Caddy refuses non-Cloudflare sources. The proxy repository owns that; removing the Access application requires dropping the variable in the same change.
 
 ## Deployment
 
-Merges to `main` deploy the compose file when `beszel` is in `/opt/stacks/allowed`. To enable it, as root on the host: `echo beszel >> /opt/stacks/allowed`, then trigger the deploy (`gh workflow run deploy.yml --repo Jubstaaa/webgooh-stacks --ref main -f ref=<main sha>`). The compose file is byte-identical to the installed one, so `grep 'unchanged beszel' /opt/stacks/deploy.log` must show a new line and no container restarts.
+Merges to `main` deploy the compose file when `beszel` is in `/opt/stacks/allowed`. To enable it, as root on the host: `echo beszel >> /opt/stacks/allowed`, then trigger the deploy (`gh workflow run deploy.yml --repo Jubstaaa/webgooh-stacks --ref main -f ref=<main sha>`). The repository file differs from the installed one only by the removed YAML comments (the resolved `docker compose config` is identical, so no container is recreated); the deploy installs it and logs `deployed beszel`. After that, further deploys log `unchanged beszel`.
 
 ### Upgrade
 
