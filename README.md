@@ -20,6 +20,7 @@ flowchart LR
 - **Narrow scope.** Only stacks named in the host allow-list are touched, and only their `docker-compose.yml`. `.env` (rendered by `infisical-agent`), data volumes, other files and other stacks are never modified.
 - **Adoption without churn.** A stack whose compose file is byte-identical to the installed one is skipped, so adopting a hand-installed stack is a no-op.
 - **Automatic rollback.** A new file is validated on the host, installed, brought up with `up -d --wait` and checked for stopped services. Any failure restores that stack's previous compose file and fails the run.
+- **Cronicle jobs from the same commit.** After the stacks, the host runs `scripts/sync-cronicle.sh plan` from the deployed commit against the local Cronicle. Nothing from the runner chooses its mode or arguments, and Cronicle's API is never exposed through Cloudflare Access.
 - **Serialised and logged.** A host lock prevents parallel deploys; every deploy, skip, rollback and refusal is one line in `/opt/stacks/deploy.log`.
 - **Least privilege in CI.** The workflow runs only on pushes to `main` and on manual dispatch by the repository owner, in an environment restricted to `main`.
 
@@ -47,9 +48,9 @@ A service that really needs host networking or the Docker socket gets one line i
 
 The scheduled jobs of the shared Cronicle live in `jobs/`: `events/*.json` are event definitions as the Cronicle API returns them (without `id`, `created`, `modified`, `username` and `api_key`), `scripts/` holds the scripts that `params.script_file` points to, and a category is referenced by its title. Server jobs (`droplet backup`) keep their script here; project jobs (`EnglishCentral lesson booking`) only keep a thin wrapper, the code stays in the project's own repository or directory. Secrets never appear in a definition: `${NOTIFY_EMAIL}` is substituted by the sync, and scripts read their tokens from the environment of the Cronicle container.
 
-`scripts/sync-cronicle.sh plan` prints what would be created or updated and which fields drifted; `apply` does it. Events are matched by title. An event that changed its title lists the old one in `replaces`: when only the old event exists, the sync updates it in place (plan prints `rename:`); when both exist it fails and changes nothing. Events that exist only in Cronicle are reported and never deleted, and the API key is passed in a temporary header file, not in arguments or output.
+`scripts/sync-cronicle.sh plan` prints what would be created or updated and which fields drifted; `apply` does it. Every deploy runs `plan` on the host after the stacks (see Deployment); `apply` is not wired in yet. Events are matched by title. An event that changed its title lists the old one in `replaces`: when only the old event exists, the sync updates it in place (plan prints `rename:`); when both exist it fails and changes nothing. Events that exist only in Cronicle are reported and never deleted, and the API key is passed in a temporary header file, not in arguments or output.
 
-The event `EnglishCentral lesson booking` was `EnglishCentral ders rezervasyonu`. The first sync applies the title change to the existing event by its id and changes nothing else: schedule, `algo` random, retries and run history stay with the same event, and no second event is created, so the bot does not book twice.
+The event `EnglishCentral lesson booking` was `EnglishCentral ders rezervasyonu`; the live event already carries the new title, with its schedule, `algo` random, retries and run history. `replaces` stays so that a recreated old event makes the sync fail instead of booking twice.
 
 | Job | Needs |
 | --- | --- |
@@ -66,14 +67,14 @@ One-time steps for the `glitchtip backup` job, as root on the host. The job ship
 3. Test it from the Cronicle container or the host: `ssh -i /opt/cronicle/data/.ssh/glitchtip_backup_key root@host.docker.internal` must run `backup.sh` and print `backup ok`.
 4. Open a pull request that sets `"enabled": 1` in `jobs/events/glitchtip-backup.json`; the next sync enables the event.
 
-One-time steps for the owner in the Cronicle admin UI: create an API key named `stacks-sync` with only the privileges `create_events` and `edit_events`, and store it as the repository secret `CRONICLE_API_KEY` together with `NOTIFY_EMAIL`. The sync reaches Cronicle at `https://cron.webgooh.tech`, which sits behind Cloudflare Access, so the runner needs a service token or a bypass for `/api/app/*`; this is not wired into the deploy workflow yet.
+One-time steps for the owner: copy the Cronicle API key `stacks-sync` (privileges `create_events` and `edit_events` only; create it in the admin UI if it is missing) into Infisical `droplet-deploy` / `prod` / `/cronicle-sync` as `CRONICLE_API_KEY`, next to `NOTIFY_EMAIL` (the address the events already notify). `infisical-agent` renders both into `/etc/webgooh-stacks/cronicle-sync.env` on the host. The sync runs on the host against `http://127.0.0.1:3012`, so no Cloudflare Access token or bypass is needed and the key never leaves the host.
 
 ## Development
 
 ```
 scripts/check.sh                       # resolve every stack, enforce the policy (needs docker compose and jq)
 scripts/test/policy.test.sh            # one fixture per policy rule
-scripts/test/deploy-stacks.test.sh     # host script against a fake docker and a local git repository (needs flock)
+scripts/test/deploy-stacks.test.sh     # host script against a fake docker, a local git repository and a stub sync (needs flock)
 scripts/test/sync-cronicle.test.sh      # Cronicle sync against a fake API
 shellcheck scripts/*.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh
 ```
@@ -92,6 +93,8 @@ shellcheck scripts/*.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh
 ## Deployment
 
 Merges to `main` deploy through the forced command. The run fails if a stack did not come up healthy and was rolled back.
+
+After the stacks, the forced command runs `scripts/sync-cronicle.sh plan` from the deployed commit against `http://127.0.0.1:3012`, with the key from `/etc/webgooh-stacks/cronicle-sync.env`. The plan lines appear in the workflow output and in `/opt/stacks/deploy.log`, prefixed with `cronicle`. Without that file or with an empty key the step logs `cronicle sync skipped: no key` and the run stays green; a commit without `jobs/` (a rollback to before the jobs existed) is skipped the same way. A failed plan, for example Cronicle unreachable, logs `cronicle plan failed, the stacks are deployed` and fails the run: the stacks are already up, only the Cronicle report is missing.
 
 ### Roll back
 
@@ -126,6 +129,8 @@ Then fix `main` through a pull request. The next deploy overwrites the file with
   allowed                      stack names the deploy may touch, one per line
   deploy.log                   one line per deploy, skip, rollback and refusal
   previous/<stack>.yml         compose file before the last change, for rollback
+/etc/webgooh-stacks/           root 0700
+  cronicle-sync.env            CRONICLE_API_KEY and NOTIFY_EMAIL, rendered by infisical-agent, root 0600
 /opt/<stack>/
   docker-compose.yml           deploy-managed, never edit by hand
   .env                         rendered by infisical-agent, root 0600, never in git
@@ -136,13 +141,16 @@ Compose runs with `--project-directory /opt/<stack> -p <stack>`, so project and 
 
 ### Host installation
 
-As root on the host, once. The host needs `git`, `flock` and `docker compose`.
+As root on the host, once. The host needs `git`, `flock`, `docker compose`, `jq`, `curl` and bash 4 or later.
 
 ```
 install -m 0755 scripts/deploy-stacks.sh /usr/local/bin/deploy-stacks
 install -d -m 0755 /opt/stacks
 printf 'glitchtip\n' > /opt/stacks/allowed
+install -d -m 0700 /etc/webgooh-stacks
 ```
+
+For the Cronicle plan step, add an `infisical-agent` template that renders `/etc/webgooh-stacks/cronicle-sync.env` from `droplet-deploy` / `prod` / `/cronicle-sync` with an `execute` hook `chmod 600` on that file; the template and the `config.yaml` entry are in pull request #10.
 
 Generate a dedicated key pair on a trusted machine (`ssh-keygen -t ed25519 -f stacks-deploy -C webgooh-stacks-deploy -N ''`), keep the private half only as the secret `STACKS_DEPLOY_SSH_KEY`, and add this line to `/root/.ssh/authorized_keys` with the public half:
 
@@ -164,6 +172,7 @@ The host script is a copy installed by hand, deliberately not by the deploy: a r
 | `STACKS_DEPLOY_KNOWN_HOSTS` | repository secret | Pinned host key for that address (`ssh-keyscan -t ed25519 <host>`, verified out of band). |
 | `STACKS_DEPLOY_SSH_KEY` | repository secret | Private key for the forced command. Only the public half exists on the host. |
 | per-stack keys | Infisical, rendered to `/opt/<stack>/.env` | Listed in each stack's `.env.example`. |
+| `CRONICLE_API_KEY`, `NOTIFY_EMAIL` | Infisical `droplet-deploy` / `prod` / `/cronicle-sync`, rendered to `/etc/webgooh-stacks/cronicle-sync.env` | Cronicle key `stacks-sync` (`create_events`, `edit_events`) and the failure notification address. Used only on the host. |
 
 | `STACKS_DEPLOY` | repository variable | Set to `true` to enable the deploy job. While unset, pushes to `main` skip the deploy and stay green. |
 
