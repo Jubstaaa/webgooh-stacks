@@ -1,0 +1,46 @@
+services:
+    beszel:
+        image: henrygd/beszel:0.18.7@sha256:a849ad80814b6a1a3be665304dcace5d4854b3bed7bde4dd1227e8ce1b82d477
+        container_name: beszel
+        restart: unless-stopped
+        mem_limit: 192m
+        healthcheck:
+            test: ['CMD', '/beszel', 'health', '--url', 'http://127.0.0.1:8090']
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 20s
+        env_file: .env
+        environment:
+            APP_URL: https://metrics.webgooh.tech
+            HEARTBEAT_URL: ${HEARTBEAT_URL}
+            TRUSTED_AUTH_HEADER: Cf-Access-Authenticated-User-Email
+            SHARE_ALL_SYSTEMS: 'true'
+        ports:
+            - "127.0.0.1:8090:8090"
+        volumes:
+            - /opt/beszel/data:/beszel_data
+            - /opt/beszel/socket:/beszel_socket
+
+    beszel-agent:
+        image: henrygd/beszel-agent:0.18.7@sha256:8874e2c53f9de5e063a6a80d6b617e20fa593ac5dc4eb4c6ce1f912f510f38f8
+        container_name: beszel-agent
+        restart: unless-stopped
+        mem_limit: 64m
+        healthcheck:
+            test: ['CMD', '/agent', 'health']
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 20s
+        network_mode: host
+        env_file: .env
+        environment:
+            LISTEN: /beszel_socket/beszel.sock
+            HUB_URL: http://localhost:8090
+            TOKEN: ${BESZEL_TOKEN}
+            KEY: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC15aAMmQMIPAJYBRraFiY+Hlw6tLOJZs4XkbhRUIZWo"
+        volumes:
+            - /opt/beszel/agent_data:/var/lib/beszel-agent
+            - /opt/beszel/socket:/beszel_socket
+            - /var/run/docker.sock:/var/run/docker.sock:ro
