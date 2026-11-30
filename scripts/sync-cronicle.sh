@@ -4,7 +4,9 @@
 #   sync-cronicle.sh apply   create missing events, update drifted ones
 # Events are matched by title. Events that exist in Cronicle but not in the repo are
 # only reported, never deleted. Categories must already exist and are referenced by
-# title. params.script_file is inlined as params.script; ${NOTIFY_EMAIL} in a value
+# title. An event whose title changed lists the old title in "replaces": when only the
+# old one exists it is updated in place under the new title (same id, same history),
+# when both exist the sync refuses to act. params.script_file is inlined as params.script; ${NOTIFY_EMAIL} in a value
 # is replaced from the environment.
 # Environment: CRONICLE_API_KEY (needs create_events and edit_events), NOTIFY_EMAIL,
 # CRONICLE_URL (default https://cron.webgooh.tech). The key goes into a 0600 header
@@ -42,6 +44,7 @@ desired_event() {
     [[ -z $script_file ]] || script=$(<"$jobs/$script_file")
     jq -cS --arg email "$NOTIFY_EMAIL" --arg script "$script" --argjson cats "$categories" '
         walk(if type == "string" then gsub("\\$\\{NOTIFY_EMAIL\\}"; $email) else . end)
+        | del(.replaces)
         | .category = ($cats[.category] // error("unknown category " + .category))
         | if .params.script_file then .params.script = $script | del(.params.script_file) else . end' "$file"
 }
@@ -57,23 +60,39 @@ schedule=$(api get_schedule '{"limit":1000}')
 declare -A seen=()
 failures=0
 
+live_by_title() { jq -c --arg title "$1" '.rows[] | select(.title == $title)' <<<"$schedule"; }
+
+push_update() {
+    [[ $mode == plan ]] || api update_event "$(jq -c --arg id "$1" '. + {id: $id}' <<<"$2")" >/dev/null || failures=1
+}
+
 for file in "$jobs"/events/*.json; do
     want=$(desired_event "$file")
     title=$(jq -r '.title' <<<"$want")
     seen[$title]=1
-    live=$(jq -c --arg title "$title" '.rows[] | select(.title == $title)' <<<"$schedule")
-    if [[ -z $live ]]; then
+    live=$(live_by_title "$title")
+    old_live=""
+    while IFS= read -r old; do
+        [[ -n $old ]] || continue
+        seen[$old]=1
+        old_live+=$(live_by_title "$old")$'\n'
+    done < <(jq -r '.replaces[]?' "$file")
+    old_live=${old_live%$'\n'}
+    if [[ -n $live && -n $old_live ]]; then
+        echo "::error::$title and the event it replaces both exist; remove one in Cronicle first" >&2
+        failures=1
+    elif [[ -n $old_live ]]; then
+        echo "rename: $(jq -r .title <<<"$old_live") -> $title ($(drift_of "$want" "$old_live" | jq -r .))"
+        push_update "$(jq -r .id <<<"$old_live" | head -1)" "$want"
+    elif [[ -z $live ]]; then
         echo "create: $title"
         [[ $mode == plan ]] || api create_event "$want" >/dev/null || failures=1
-        continue
-    fi
-    drift=$(drift_of "$want" "$live" | jq -r .)
-    if [[ -z $drift ]]; then
+    elif [[ -z $(drift_of "$want" "$live" | jq -r .) ]]; then
         echo "in sync: $title"
-        continue
+    else
+        echo "update: $title ($(drift_of "$want" "$live" | jq -r .))"
+        push_update "$(jq -r .id <<<"$live")" "$want"
     fi
-    echo "update: $title ($drift)"
-    [[ $mode == plan ]] || api update_event "$(jq -c --arg id "$(jq -r .id <<<"$live")" '. + {id: $id}' <<<"$want")" >/dev/null || failures=1
 done
 
 while IFS= read -r title; do

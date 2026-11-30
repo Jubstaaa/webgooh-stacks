@@ -4,7 +4,7 @@
     "category": "General",
     "enabled": 1,
     "max_children": 1,
-    "notes": "Her gun acilan yeni rezervasyon gunu icin (bugun+4) Open Talk dersi ayirtir. Hafta ici 20:00, hafta sonu 17:00 tercih sirasiyla. Site gunde tek derse izin verdigi icin ayni gun ikinci deneme sessizce atlanir. Kod: /opt/cronicle/data/scripts/ec-bot/ec-bot.mjs",
+    "notes": "Books an Open Talk lesson for the newly opened booking day (today + 4). Weekday 20:00 and weekend 17:00 are preferred, in that order. The site allows one lesson a day, so a second attempt on the same day is skipped silently. Code: /opt/cronicle/data/scripts/ec-bot/ec-bot.mjs",
     "notify_fail": "${NOTIFY_EMAIL}",
     "params": {
         "annotate": 1,
@@ -12,6 +12,7 @@
         "script_file": "scripts/ec-bot.sh"
     },
     "plugin": "shellplug",
+    "replaces": ["EnglishCentral ders rezervasyonu"],
     "retries": 2,
     "retry_delay": 120,
     "target": "allgrp",
@@ -21,5 +22,5 @@
         "hours": [13],
         "minutes": [0]
     },
-    "title": "EnglishCentral ders rezervasyonu"
+    "title": "EnglishCentral lesson booking"
 }

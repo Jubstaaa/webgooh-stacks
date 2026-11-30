@@ -70,4 +70,24 @@ assert "nothing is deleted" test "$(grep -c '^delete' "$work/writes.log")" = 0
 assert "api key never appears in arguments" test "$(grep -c "$CRONICLE_API_KEY" "$work/args.log")" = 0
 assert "api key never appears in output" test "$(grep -c "$CRONICLE_API_KEY" "$work/out.log")" = 0
 
+echo "--- rename of the English lesson booking event"
+old='{id: "e3", title: "EnglishCentral ders rezervasyonu", timeout: 300, category: "general"}'
+jq -n "{code: 0, rows: [$old]}" >"$work/schedule.json"
+run plan
+assert "plan prints a rename line" grep -q '^rename: EnglishCentral ders rezervasyonu -> EnglishCentral lesson booking' "$work/out.log"
+run apply
+assert "rename updates the old event by id" grep -q '^update_event .*"title":"EnglishCentral lesson booking".*"id":"e3"' "$work/writes.log"
+assert "rename creates no second event" test "$(grep -c '^create_event .*lesson booking' "$work/writes.log")" = 0
+assert "replaces is never sent to the API" test "$(grep -c 'replaces' "$work/writes.log")" = 0
+assert "the old title is not reported as unmanaged" test "$(grep -c 'left alone: EnglishCentral' "$work/out.log")" = 0
+
+jq -n "{code: 0, rows: [$old, {id: \"e4\", title: \"EnglishCentral lesson booking\"}]}" >"$work/schedule.json"
+if run apply; then got=0; else got=1; fi
+assert "both titles existing is an error" test "$got" = 1
+assert "both titles existing writes nothing for that event" test "$(grep -c 'lesson booking' "$work/writes.log")" = 0
+
+jq -n '{code: 0, rows: []}' >"$work/schedule.json"
+run apply
+assert "neither title existing creates the new event" grep -q '^create_event .*"title":"EnglishCentral lesson booking"' "$work/writes.log"
+
 exit $((failures > 0))
