@@ -55,7 +55,7 @@ The event `EnglishCentral lesson booking` was `EnglishCentral ders rezervasyonu`
 | --- | --- |
 | `droplet backup` | `/root/.config/rclone/rclone.conf` on the host (crypt passwords in Infisical `droplet-deploy` / `prod` / `/backups`), the SSH key `/opt/cronicle/data/.ssh/host_key`. |
 | `glitchtip backup` | The restricted key `/opt/cronicle/data/.ssh/glitchtip_backup_key` and its `authorized_keys` entry (steps above); `/opt/glitchtip/backup.sh` on the host. |
-| `EnglishCentral lesson booking` | `EC_EMAIL`, `EC_PASSWORD`, `EC_BOT_ENV` in `/opt/cronicle/data/scripts/ec-bot/.env` on the host. |
+| `EnglishCentral lesson booking` | `EC_EMAIL` and `EC_PASSWORD` in `/opt/ec-bot/.env` on the host (root, mode 600, no quotes); the pinned image is public, no registry login. Steps in the [ec-bot README](https://github.com/Jubstaaa/ec-bot#deployment). |
 
 The weekly brief no longer runs in Cronicle: `Jubstaaa/brief` schedules itself with a native GitHub Actions `schedule`. One-time owner steps after the first scheduled run (Tuesday 06:00 UTC) succeeded: delete the `brief weekly` event in the Cronicle UI (the sync never deletes events), revoke the fine-grained PAT `BRIEF_GH_TOKEN` in GitHub, and remove the `BRIEF_GH_TOKEN` key from Infisical `/cronicle`.
 
