@@ -170,7 +170,8 @@ STUB
     git -C "$repo" commit -qm "sync $1"
     git -C "$repo" rev-parse HEAD
 }
-sync_calls() { cat "$work/sync.log" 2>/dev/null | grep -c . || true; }
+sync_calls() { grep -c . "$work/sync.log" || true; }
+: >"$work/sync.log"
 
 commit alpha v1 >/dev/null
 sha_sync=$(commit_sync v1)
