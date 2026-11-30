@@ -44,7 +44,7 @@ A service that really needs host networking or the Docker socket gets one line i
 
 ### Cronicle jobs
 
-The scheduled jobs of the shared Cronicle live in `jobs/`: `events/*.json` are event definitions as the Cronicle API returns them (without `id`, `created`, `modified`, `username` and `api_key`), `scripts/` holds the scripts that `params.script_file` points to, and a category is referenced by its title. Server jobs (`droplet backup`) keep their script here; project jobs (`brief weekly`, `EnglishCentral lesson booking`) only keep a thin wrapper, the code stays in the project's own repository or directory. Secrets never appear in a definition: `${NOTIFY_EMAIL}` is substituted by the sync, and scripts read their tokens from the environment of the Cronicle container (for example `BRIEF_GH_TOKEN`).
+The scheduled jobs of the shared Cronicle live in `jobs/`: `events/*.json` are event definitions as the Cronicle API returns them (without `id`, `created`, `modified`, `username` and `api_key`), `scripts/` holds the scripts that `params.script_file` points to, and a category is referenced by its title. Server jobs (`droplet backup`) keep their script here; project jobs (`EnglishCentral lesson booking`) only keep a thin wrapper, the code stays in the project's own repository or directory. Secrets never appear in a definition: `${NOTIFY_EMAIL}` is substituted by the sync, and scripts read their tokens from the environment of the Cronicle container.
 
 `scripts/sync-cronicle.sh plan` prints what would be created or updated and which fields drifted; `apply` does it. Events are matched by title. An event that changed its title lists the old one in `replaces`: when only the old event exists, the sync updates it in place (plan prints `rename:`); when both exist it fails and changes nothing. Events that exist only in Cronicle are reported and never deleted, and the API key is passed in a temporary header file, not in arguments or output.
 
@@ -54,8 +54,9 @@ The event `EnglishCentral lesson booking` was `EnglishCentral ders rezervasyonu`
 | --- | --- |
 | `droplet backup` | `/root/.config/rclone/rclone.conf` on the host (crypt passwords in Infisical `droplet-deploy` / `prod` / `/backups`), the SSH key `/opt/cronicle/data/.ssh/host_key`. |
 | `glitchtip backup` | The restricted key `/opt/cronicle/data/.ssh/glitchtip_backup_key` and its `authorized_keys` entry (steps above); `/opt/glitchtip/backup.sh` on the host. |
-| `brief weekly` | `BRIEF_GH_TOKEN` in the Cronicle container environment (Infisical `/cronicle`). |
 | `EnglishCentral lesson booking` | `EC_EMAIL`, `EC_PASSWORD`, `EC_BOT_ENV` in `/opt/cronicle/data/scripts/ec-bot/.env` on the host. |
+
+The weekly brief no longer runs in Cronicle: `Jubstaaa/brief` schedules itself with a native GitHub Actions `schedule`. One-time owner steps after the first scheduled run (Tuesday 06:00 UTC) succeeded: delete the `brief weekly` event in the Cronicle UI (the sync never deletes events), revoke the fine-grained PAT `BRIEF_GH_TOKEN` in GitHub, and remove the `BRIEF_GH_TOKEN` key from Infisical `/cronicle`.
 
 One-time steps for the `glitchtip backup` job, as root on the host. The job ships disabled (`enabled: 0`) and stays that way until the key exists:
 
