@@ -1,0 +1,25 @@
+{
+    "algo": "random",
+    "catch_up": 1,
+    "category": "General",
+    "enabled": 1,
+    "max_children": 1,
+    "notes": "Her gun acilan yeni rezervasyon gunu icin (bugun+4) Open Talk dersi ayirtir. Hafta ici 20:00, hafta sonu 17:00 tercih sirasiyla. Site gunde tek derse izin verdigi icin ayni gun ikinci deneme sessizce atlanir. Kod: /opt/cronicle/data/scripts/ec-bot/ec-bot.mjs",
+    "notify_fail": "${NOTIFY_EMAIL}",
+    "params": {
+        "annotate": 1,
+        "json": 0,
+        "script_file": "scripts/ec-bot.sh"
+    },
+    "plugin": "shellplug",
+    "retries": 2,
+    "retry_delay": 120,
+    "target": "allgrp",
+    "timeout": 300,
+    "timezone": "Europe/Istanbul",
+    "timing": {
+        "hours": [13],
+        "minutes": [0]
+    },
+    "title": "EnglishCentral ders rezervasyonu"
+}

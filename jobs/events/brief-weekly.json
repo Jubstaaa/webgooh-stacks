@@ -1,0 +1,25 @@
+{
+    "catch_up": 0,
+    "category": "Brief",
+    "enabled": 1,
+    "max_children": 0,
+    "notes": "Dispatches the Jubstaaa/brief weekly GitHub Actions workflow. The fine-grained PAT lives in the secret store as BRIEF_GH_TOKEN (global scope, actions:write on the brief repo only).",
+    "notify_fail": "${NOTIFY_EMAIL}",
+    "params": {
+        "annotate": 0,
+        "json": 0,
+        "script_file": "scripts/brief-weekly.sh"
+    },
+    "plugin": "shellplug",
+    "retries": 2,
+    "retry_delay": 300,
+    "target": "allgrp",
+    "timeout": 120,
+    "timezone": "Europe/Istanbul",
+    "timing": {
+        "hours": [9],
+        "minutes": [0],
+        "weekdays": [2]
+    },
+    "title": "brief weekly"
+}

@@ -32,7 +32,7 @@ jobs:
                       git --redact --exit-code 1 /repo
 
             - name: Lint shell scripts
-              run: shellcheck scripts/*.sh scripts/test/*.sh stacks/*/*.sh
+              run: shellcheck scripts/*.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh
 
             - name: Lint YAML
               run: pipx run yamllint==1.37.1 -c .yamllint.yml stacks .github renovate.json .yamllint.yml
@@ -45,3 +45,6 @@ jobs:
 
             - name: Test the host deploy script
               run: scripts/test/deploy-stacks.test.sh
+
+            - name: Test the Cronicle sync
+              run: scripts/test/sync-cronicle.test.sh

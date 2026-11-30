@@ -42,13 +42,28 @@ A service that really needs host networking or the Docker socket gets one line i
 
 `stacks/glitchtip/backup.sh` is run by Cronicle on the host from `/opt/glitchtip`. The deploy does not install helper files, only the compose file.
 
+### Cronicle jobs
+
+The scheduled jobs of the shared Cronicle live in `jobs/`: `events/*.json` are event definitions as the Cronicle API returns them (without `id`, `created`, `modified`, `username` and `api_key`), `scripts/` holds the scripts that `params.script_file` points to, and a category is referenced by its title. Server jobs (`droplet backup`) keep their script here; project jobs (`brief weekly`, `EnglishCentral ders rezervasyonu`) only keep a thin wrapper, the code stays in the project's own repository or directory. Secrets never appear in a definition: `${NOTIFY_EMAIL}` is substituted by the sync, and scripts read their tokens from the environment of the Cronicle container (for example `BRIEF_GH_TOKEN`).
+
+`scripts/sync-cronicle.sh plan` prints what would be created or updated and which fields drifted; `apply` does it. Events are matched by title, events that exist only in Cronicle are reported and never deleted, and the API key is passed in a temporary header file, not in arguments or output.
+
+| Job | Needs |
+| --- | --- |
+| `droplet backup` | `/root/.config/rclone/rclone.conf` on the host (crypt passwords in Infisical `droplet-deploy` / `prod` / `/backups`), the SSH key `/opt/cronicle/data/.ssh/host_key`. |
+| `brief weekly` | `BRIEF_GH_TOKEN` in the Cronicle container environment (Infisical `/cronicle`). |
+| `EnglishCentral ders rezervasyonu` | `EC_EMAIL`, `EC_PASSWORD`, `EC_BOT_ENV` in `/opt/cronicle/data/scripts/ec-bot/.env` on the host. |
+
+One-time steps for the owner in the Cronicle admin UI: create an API key named `stacks-sync` with only the privileges `create_events` and `edit_events`, and store it as the repository secret `CRONICLE_API_KEY` together with `NOTIFY_EMAIL`. The sync reaches Cronicle at `https://cron.webgooh.tech`, which sits behind Cloudflare Access, so the runner needs a service token or a bypass for `/api/app/*`; this is not wired into the deploy workflow yet.
+
 ## Development
 
 ```
 scripts/check.sh                       # resolve every stack, enforce the policy (needs docker compose and jq)
 scripts/test/policy.test.sh            # one fixture per policy rule
 scripts/test/deploy-stacks.test.sh     # host script against a fake docker and a local git repository (needs flock)
-shellcheck scripts/*.sh scripts/test/*.sh stacks/*/*.sh
+scripts/test/sync-cronicle.test.sh      # Cronicle sync against a fake API
+shellcheck scripts/*.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh
 ```
 
 | Path | Purpose |
@@ -58,7 +73,9 @@ shellcheck scripts/*.sh scripts/test/*.sh stacks/*/*.sh
 | `scripts/policy.sh` | The stack policy on the resolved compose model. |
 | `scripts/policy-exceptions.txt` | Reviewed exceptions, `<rule> <stack>/<service>`. |
 | `scripts/deploy-stacks.sh` | Host-side forced command. |
-| `scripts/test/` | Tests for the policy and the host script. |
+| `scripts/sync-cronicle.sh` | Sync of `jobs/events` to the Cronicle API. |
+| `jobs/` | Cronicle event definitions, scripts and categories. |
+| `scripts/test/` | Tests for the policy, the host script and the sync. |
 
 ## Deployment
 
