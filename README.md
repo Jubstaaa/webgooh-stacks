@@ -50,7 +50,7 @@ The scheduled jobs of the shared Cronicle live in `jobs/`: `events/*.json` are e
 
 `scripts/sync-cronicle.sh plan` prints what would be created or updated and which fields drifted; `apply` does it. Every deploy runs `plan` on the host after the stacks (see Deployment); `apply` is not wired in yet. Events are matched by title. An event that changed its title lists the old one in `replaces`: when only the old event exists, the sync updates it in place (plan prints `rename:`); when both exist it fails and changes nothing. Events that exist only in Cronicle are reported and never deleted, and the API key is passed in a temporary header file, not in arguments or output.
 
-The event `EnglishCentral lesson booking` was `EnglishCentral ders rezervasyonu`. The first sync applies the title change to the existing event by its id and changes nothing else: schedule, `algo` random, retries and run history stay with the same event, and no second event is created, so the bot does not book twice.
+The event `EnglishCentral lesson booking` was `EnglishCentral ders rezervasyonu`; the live event already carries the new title, with its schedule, `algo` random, retries and run history. `replaces` stays so that a recreated old event makes the sync fail instead of booking twice.
 
 | Job | Needs |
 | --- | --- |
@@ -67,7 +67,7 @@ One-time steps for the `glitchtip backup` job, as root on the host. The job ship
 3. Test it from the Cronicle container or the host: `ssh -i /opt/cronicle/data/.ssh/glitchtip_backup_key root@host.docker.internal` must run `backup.sh` and print `backup ok`.
 4. Open a pull request that sets `"enabled": 1` in `jobs/events/glitchtip-backup.json`; the next sync enables the event.
 
-One-time steps for the owner: in the Cronicle admin UI create an API key named `stacks-sync` with only the privileges `create_events` and `edit_events`, and store it in Infisical `droplet-deploy` / `prod` / `/cronicle-sync` as `CRONICLE_API_KEY`, next to `NOTIFY_EMAIL` (the address the events already notify). `infisical-agent` renders both into `/etc/webgooh-stacks/cronicle-sync.env` on the host. The sync runs on the host against `http://127.0.0.1:3012`, so no Cloudflare Access token or bypass is needed and the key never leaves the host.
+One-time steps for the owner: copy the Cronicle API key `stacks-sync` (privileges `create_events` and `edit_events` only; create it in the admin UI if it is missing) into Infisical `droplet-deploy` / `prod` / `/cronicle-sync` as `CRONICLE_API_KEY`, next to `NOTIFY_EMAIL` (the address the events already notify). `infisical-agent` renders both into `/etc/webgooh-stacks/cronicle-sync.env` on the host. The sync runs on the host against `http://127.0.0.1:3012`, so no Cloudflare Access token or bypass is needed and the key never leaves the host.
 
 ## Development
 
@@ -147,7 +147,10 @@ As root on the host, once. The host needs `git`, `flock`, `docker compose`, `jq`
 install -m 0755 scripts/deploy-stacks.sh /usr/local/bin/deploy-stacks
 install -d -m 0755 /opt/stacks
 printf 'glitchtip\n' > /opt/stacks/allowed
+install -d -m 0700 /etc/webgooh-stacks
 ```
+
+For the Cronicle plan step, add an `infisical-agent` template that renders `/etc/webgooh-stacks/cronicle-sync.env` from `droplet-deploy` / `prod` / `/cronicle-sync` with an `execute` hook `chmod 600` on that file; the template and the `config.yaml` entry are in pull request #10.
 
 Generate a dedicated key pair on a trusted machine (`ssh-keygen -t ed25519 -f stacks-deploy -C webgooh-stacks-deploy -N ''`), keep the private half only as the secret `STACKS_DEPLOY_SSH_KEY`, and add this line to `/root/.ssh/authorized_keys` with the public half:
 
