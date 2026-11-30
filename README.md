@@ -38,6 +38,7 @@ A service that really needs host networking or the Docker socket gets one line i
 
 | Stack | What |
 | --- | --- |
+| `beszel` | System and container metrics hub with its agent. Notes are in `stacks/beszel/README.md`. |
 | `glitchtip` | Error tracking, Postgres 18 and GlitchTip 6 in one compose file. Setup and operation notes are in `stacks/glitchtip/README.md`. |
 
 `stacks/glitchtip/backup.sh` is run by Cronicle on the host from `/opt/glitchtip`. The deploy does not install helper files, only the compose file.

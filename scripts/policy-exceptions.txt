@@ -1,0 +1,2 @@
+docker-sock beszel/beszel-agent
+network-host beszel/beszel-agent
