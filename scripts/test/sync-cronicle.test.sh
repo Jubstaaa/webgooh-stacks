@@ -19,7 +19,7 @@ endpoint=${endpoint%%/*}
 printf '%s\n' "$*" >>"$FAKE_STATE/args.log"
 body=$(cat)
 case $endpoint in
-    get_categories) echo '{"code":0,"rows":[{"id":"c-server","title":"Server"},{"id":"general","title":"General"}]}' ;;
+    get_categories) echo '{"code":0,"rows":[{"id":"c-server","title":"Server"},{"id":"c-brief","title":"Brief"},{"id":"general","title":"General"}]}' ;;
     get_schedule) cat "$FAKE_STATE/schedule.json" ;;
     *) printf '%s %s\n' "$endpoint" "$body" >>"$FAKE_STATE/writes.log"; echo '{"code":0,"id":"new"}' ;;
 esac
@@ -49,11 +49,11 @@ assert() {
 
 echo '{"code":0,"rows":[]}' >"$work/schedule.json"
 run plan
-assert "plan reports three creates" test "$(grep -c '^create:' "$work/out.log")" = 3
+assert "plan reports four creates" test "$(grep -c '^create:' "$work/out.log")" = 4
 assert "plan writes nothing" test ! -s "$work/writes.log"
 
 run apply
-assert "apply creates every event" test "$(grep -c '^create_event ' "$work/writes.log")" = 3
+assert "apply creates every event" test "$(grep -c '^create_event ' "$work/writes.log")" = 4
 assert "apply resolves categories to ids" grep -q '"category":"c-server"' "$work/writes.log"
 assert "apply inlines script_file as script" grep -q 'sqlite3' "$work/writes.log"
 assert "apply substitutes the notify address" grep -q 'ops@example.invalid' "$work/writes.log"
