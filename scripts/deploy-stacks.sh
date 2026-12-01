@@ -12,10 +12,10 @@
 # service is down. A failure restores that stack's previous compose file and exits 1.
 # It never touches .env, volumes, other files of a stack or stacks outside the list.
 #
-# After the stacks it runs scripts/sync-cronicle.sh plan from that same commit against
+# After the stacks it runs scripts/sync-cronicle.sh apply from that same commit against
 # the local Cronicle, with the key from a root-only env file rendered by
 # infisical-agent. Mode, URL and arguments are fixed here; without a key the step is
-# skipped. A failed plan is logged and exits 1, the stacks stay deployed.
+# skipped. A failed sync is logged and exits 1, the stacks stay deployed.
 set -Eeuo pipefail
 umask 022
 
@@ -100,7 +100,7 @@ deploy_stack() {
     die "$stack: did not come up healthy"
 }
 
-run_cronicle_plan() (
+run_cronicle_sync() (
     unset CRONICLE_API_KEY NOTIFY_EMAIL
     # shellcheck source=/dev/null
     [[ ! -f $SYNC_ENV ]] || . "$SYNC_ENV"
@@ -109,7 +109,7 @@ run_cronicle_plan() (
         exit 0
     fi
     export CRONICLE_API_KEY NOTIFY_EMAIL
-    CRONICLE_URL=$CRONICLE_LOCAL_URL exec "$work/release/scripts/sync-cronicle.sh" plan
+    CRONICLE_URL=$CRONICLE_LOCAL_URL exec "$work/release/scripts/sync-cronicle.sh" apply
 )
 
 at_release() { git -C "$work" cat-file -e "$sha:$1" 2>/dev/null; }
@@ -121,7 +121,7 @@ sync_cronicle() {
     fi
     mkdir "$work/release"
     git -C "$work" archive "$sha" jobs scripts/sync-cronicle.sh | tar -x -C "$work/release"
-    run_cronicle_plan 2>&1 | while IFS= read -r line; do log "cronicle $line"; done
+    run_cronicle_sync 2>&1 | while IFS= read -r line; do log "cronicle $line"; done
 }
 
 main() {
@@ -140,7 +140,7 @@ main() {
         [[ $stack =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid stack name in $ALLOWED"
         deploy_stack "$stack"
     done
-    sync_cronicle || die "cronicle plan failed, the stacks are deployed"
+    sync_cronicle || die "cronicle sync failed, the stacks are deployed"
     log "done $sha"
 }
 
