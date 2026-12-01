@@ -124,4 +124,3 @@ log "uploaded $KEY ($SIZE bytes)"
 "${RCLONE[@]}" rmdirs --leave-root "$BUCKET$PREFIX/" >/dev/null 2>&1 || true
 
 log "ok — $("${RCLONE[@]}" ls "$BUCKET$PREFIX/" | wc -l) archives retained (${KEEP_DAYS}d)"
-
