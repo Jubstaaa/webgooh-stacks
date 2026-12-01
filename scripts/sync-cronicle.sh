@@ -38,11 +38,10 @@ api() {
 }
 
 desired_event() {
-    local file=$1 script=""
-    local script_file
+    local file=$1 script_file script_path=/dev/null
     script_file=$(jq -r '.params.script_file // empty' "$file")
-    [[ -z $script_file ]] || script=$(<"$jobs/$script_file")
-    jq -cS --arg email "$NOTIFY_EMAIL" --arg script "$script" --argjson cats "$categories" '
+    [[ -z $script_file ]] || script_path=$jobs/$script_file
+    jq -cS --arg email "$NOTIFY_EMAIL" --rawfile script "$script_path" --argjson cats "$categories" '
         walk(if type == "string" then gsub("\\$\\{NOTIFY_EMAIL\\}"; $email) else . end)
         | del(.replaces)
         | .category = ($cats[.category] // error("unknown category " + .category))
