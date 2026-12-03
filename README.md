@@ -17,7 +17,7 @@ flowchart LR
 
 - **Policy gate.** Every stack is resolved with `docker compose config` and checked: published ports bound to `127.0.0.1`, no `privileged`, no `network_mode: host` and no `docker.sock` mount unless listed in `scripts/policy-exceptions.txt`, images pinned by an explicit tag (never `latest`), `restart` and `mem_limit` set, no `.env`, `.pem` or `.key` committed. Gitleaks scans the full history.
 - **The key carries no payload.** The deploy key can run one script. The only input it accepts is a 40-hex commit sha. The host fetches that commit from the fixed repository URL itself and requires it to be on `main`, so a stolen key cannot ship arbitrary compose files.
-- **App and site keys carry no commands.** Each app's deploy key is bound to `deploy-app <app>` and accepts only `release <tag> [<digest>|-] [restore]`; the compose file and every other setting come from `apps/<app>/` on the host, which passed the same policy as the stacks. Each static site's key is bound to `deploy-site <site>`: an upload confined by `rrsync` to that site's release directory, then `activate` or `rollback`. A leaked app or site key can ship an image CI built or change a site's files, never run a shell on the host.
+- **App and site keys carry no commands.** Each app's deploy key is bound to `deploy-app <app>` and accepts only `release <tag> [<digest>|-] [restore]`; the compose file and every other setting come from `apps/<app>/` on the host, which passed the same policy as the stacks. Each static site's key is bound to `deploy-site <site>`: an upload confined by `rrsync -munge` to that site's release directory (uploaded symlinks are stored inert), then `activate` or `rollback`; the release record is kept outside that directory. A leaked app or site key can ship an image CI built or change a site's files, never run a shell on the host.
 - **Narrow scope.** Only stacks named in the host allow-list are touched, and only their `docker-compose.yml`. `.env` (rendered by `infisical-agent`), data volumes, other files and other stacks are never modified.
 - **Adoption without churn.** A stack whose compose file is byte-identical to the installed one is skipped, so adopting a hand-installed stack is a no-op.
 - **Automatic rollback.** A new file is validated on the host, installed, brought up with `up -d --wait` and checked for stopped services. Any failure restores that stack's previous compose file and fails the run.
@@ -168,6 +168,7 @@ Then fix `main` through a pull request. The next deploy overwrites the file with
   allowed                      stack and app names the deploy may touch, one per line
   deploy.log                   one line per deploy, skip, rollback and refusal
   previous/<stack>.yml         compose file before the last change, for rollback
+  sites/<site>/                each static site's release record and history, root 0700, outside what its key can upload to
 /etc/webgooh-stacks/           root 0700
   cronicle-sync.env            CRONICLE_API_KEY and NOTIFY_EMAIL, rendered by infisical-agent, root 0600
 /opt/<stack> or /opt/<app>/
