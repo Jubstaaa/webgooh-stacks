@@ -7,7 +7,7 @@ setup() {
     rrsync="$BATS_TEST_TMPDIR/rrsync"
     printf '#!/usr/bin/env bash\necho "rrsync $*"\n' >"$rrsync"
     chmod +x "$rrsync"
-    export DEPLOY_SITE_ROOT="$root" DEPLOY_SITE_LIB="$BATS_TEST_DIRNAME/../lib" DEPLOY_SITE_RRSYNC="$rrsync"
+    export DEPLOY_SITE_ROOT="$root" DEPLOY_SITE_STATE="$BATS_TEST_TMPDIR/state" DEPLOY_SITE_LIB="$BATS_TEST_DIRNAME/../lib" DEPLOY_SITE_RRSYNC="$rrsync"
     script="$BATS_TEST_DIRNAME/../deploy-site.sh"
 }
 
@@ -20,7 +20,7 @@ call() {
     [ "$status" -eq 0 ]
     call "rsync --server -logDtprc --delete . r1/"
     [ "$status" -eq 0 ]
-    [ "$output" = "rrsync -wo $root/_releases/site" ]
+    [ "$output" = "rrsync -wo -munge $root/_releases/site" ]
     mkdir -p "$root/_releases/site/r1"
     echo r1 >"$root/_releases/site/r1/index.html"
     call "activate r1 5"
@@ -34,7 +34,7 @@ call() {
 }
 
 @test "anything else is refused" {
-    for command in "" "bash" "prepare" "prepare ../x" 'prepare $(id)' "activate r1" "rollback now" "scp -t /root"; do
+    for command in "" "bash" "prepare" "prepare ../x" "prepare .." 'prepare $(id)' "activate r1" "rollback now" "scp -t /root"; do
         call "$command"
         [ "$status" -eq 1 ]
     done
@@ -70,4 +70,9 @@ call() {
     run rsync -e "$fakessh" -r "$src/" "host:../../escape/"
     [ "$status" -ne 0 ]
     [ ! -e "$root/escape" ]
+    # An uploaded symlink is stored munged, so it points nowhere on the host.
+    ln -s /etc/passwd "$src/leak"
+    "$fakessh" host prepare r3 >/dev/null
+    rsync -e "$fakessh" -rlpgoD "$src/" "host:r3/"
+    [ ! -r "$root/_releases/site/r3/leak" ] || [ "$(readlink "$root/_releases/site/r3/leak")" != /etc/passwd ]
 }
