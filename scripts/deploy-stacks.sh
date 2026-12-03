@@ -6,11 +6,15 @@
 # SSH_ORIGINAL_COMMAND; the only accepted input is a 40-hex commit sha.
 #
 # The script fetches that commit from the fixed repository URL itself and requires
-# it to be on main. For every stack named in the host allow-list (STACKS/allowed)
-# whose compose file differs from /opt/<stack>/docker-compose.yml it validates the
-# new file, installs it, runs `docker compose up -d --wait` and checks that no
-# service is down. A failure restores that stack's previous compose file and exits 1.
-# It never touches .env, volumes, other files of a stack or stacks outside the list.
+# it to be on main. For every name in the host allow-list (STACKS/allowed) whose
+# compose file (stacks/<name>/ or apps/<name>/) differs from
+# /opt/<name>/docker-compose.yml it validates the new file, installs it, runs
+# `docker compose up -d --wait` and checks that no service is down. A failure
+# restores that name's previous compose file and exits 1. For an app it also installs
+# apps/<name>/deploy.env, the settings deploy-app reads, and brings the compose file
+# up on the image tag recorded in /opt/<name>/release.env; an app that was never
+# released only gets its files, its first release starts it. It never touches .env,
+# volumes, other files or names outside the list.
 #
 # After the stacks it runs scripts/sync-cronicle.sh apply from that same commit against
 # the local Cronicle, with the key from a root-only env file rendered by
@@ -61,8 +65,33 @@ stack_is_healthy() {
     [[ -z $(compose "$1" "$OPT/$1/docker-compose.yml" ps --status exited --status restarting --status dead -q) ]]
 }
 
+# The image tag an app runs, from the release deploy-app recorded; empty for a stack.
+release_tag() {
+    [[ ! -f $OPT/$1/release.env ]] || sed -n 's/^IMAGE_TAG=//p' "$OPT/$1/release.env"
+}
+
 bring_up() {
-    compose "$1" "$OPT/$1/docker-compose.yml" up -d --wait --wait-timeout "$WAIT_TIMEOUT" >&2
+    IMAGE_TAG=$(release_tag "$1") compose "$1" "$OPT/$1/docker-compose.yml" up -d --wait --wait-timeout "$WAIT_TIMEOUT" >&2
+}
+
+# Prints "stacks" or "apps", whichever directory defines <name> at the release.
+kind_of() {
+    local kind
+    for kind in stacks apps; do
+        if at_release "$kind/$1/docker-compose.yml"; then
+            echo "$kind"
+            return 0
+        fi
+    done
+    return 1
+}
+
+install_deploy_env() {
+    local app=$1 candidate=$work/$1.deploy.env
+    git -C "$work" show "$sha:apps/$app/deploy.env" >"$candidate" 2>/dev/null || die "$app: apps/$app/deploy.env is missing"
+    cmp -s "$candidate" "$OPT/$app/deploy.env" && return 0
+    install -m 0644 "$candidate" "$OPT/$app/deploy.env"
+    log "installed $app/deploy.env"
 }
 
 restore_previous() {
@@ -77,12 +106,14 @@ restore_previous() {
 }
 
 deploy_stack() {
-    local stack=$1 dir=$OPT/$1 candidate=$work/$1.yml
-    if ! git -C "$work" show "$sha:stacks/$stack/docker-compose.yml" >"$candidate" 2>/dev/null; then
+    local stack=$1 dir=$OPT/$1 candidate=$work/$1.yml kind
+    if ! kind=$(kind_of "$stack"); then
         log "skip $stack: no definition at $sha"
         return 0
     fi
+    git -C "$work" show "$sha:$kind/$stack/docker-compose.yml" >"$candidate"
     [[ -d $dir ]] || die "$dir does not exist; create the stack directory on the host first"
+    [[ $kind == stacks ]] || install_deploy_env "$stack"
     if cmp -s "$candidate" "$dir/docker-compose.yml"; then
         log "unchanged $stack"
         return 0
@@ -92,6 +123,10 @@ deploy_stack() {
         install -m 0600 "$dir/docker-compose.yml" "$PREVIOUS/$stack.yml"
     fi
     install -m 0644 "$candidate" "$dir/docker-compose.yml"
+    if [[ $kind == apps && -z $(release_tag "$stack") ]]; then
+        log "installed $stack at $sha; its first release starts it"
+        return 0
+    fi
     if bring_up "$stack" && stack_is_healthy "$stack"; then
         log "deployed $stack at $sha"
         return 0

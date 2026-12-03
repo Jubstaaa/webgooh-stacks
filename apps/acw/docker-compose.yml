@@ -1,0 +1,34 @@
+services:
+    app:
+        image: ghcr.io/jubstaaa/acw-istanbul:${IMAGE_TAG:-latest}
+        container_name: acw
+        restart: unless-stopped
+        mem_limit: 512m
+        #
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'wget -q -O /dev/null -T 3 "http://$$HOSTNAME:3000/api/health" || exit 1',
+                ]
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 40s
+            start_interval: 2s
+        cap_drop: [ALL]
+        security_opt: ['no-new-privileges:true']
+        pids_limit: 256
+        logging:
+            driver: json-file
+            options:
+                max-size: 10m
+                max-file: '3'
+        env_file: .env
+        labels:
+            io.portainer.accesscontrol.teams: ${PORTAINER_TEAMS}
+        ports:
+            - '127.0.0.1:3000:3000'
+        volumes:
+            - ${ACW_DATA_DIR:-/opt/acw/data/payload-data}:/app/payload-data
+            - ${ACW_CACHE_DIR:-/opt/acw/cache}:/app/.next/cache

@@ -2,8 +2,8 @@
 # Exercises scripts/deploy-stacks.sh against a throwaway /opt tree and a local git
 # repository standing in for GitHub, with a fake docker on PATH. Covers input
 # validation, the main-only rule, the no-op adoption, install, validation failure,
-# rollback, untouched files, the allow-list, the deploy lock and the Cronicle sync
-# step (against a stub sync committed to that repository). Touches nothing outside
+# rollback, untouched files, the allow-list, the deploy lock, apps (compose file and
+# deploy.env, brought up on their released tag) and the Cronicle sync step (against a stub sync committed to that repository). Touches nothing outside
 # its temp dir.
 set -Eeuo pipefail
 
@@ -28,7 +28,7 @@ file=""
 for ((i = 2; i <= $#; i++)); do [[ ${!i} == -f ]] && { j=$((i + 1)); file=${!j}; }; done
 case $* in
     *" config "*) ! grep -q INVALID "$file" ;;
-    *" up "*) echo "up $(basename "$(dirname "$file")") $(head -1 "$file")" >>"$FAKE_STATE/calls.log"; ! grep -q BROKEN "$file" ;;
+    *" up "*) echo "up $(basename "$(dirname "$file")") $(head -1 "$file") ${IMAGE_TAG:-}" >>"$FAKE_STATE/calls.log"; ! grep -q BROKEN "$file" ;;
     *" ps "*) grep -q UNHEALTHY "$file" && echo container-id || true ;;
 esac
 FAKE
@@ -203,5 +203,34 @@ rm "$work/sync-fails"
 expect "rolls back to a commit without jobs" 0 "$sha1"
 assert "commit without jobs skips the sync" grep -q "cronicle sync skipped: no jobs at $sha1" "$opt/stacks/deploy.log"
 assert "commit without jobs never runs the sync" test "$(sync_calls)" = 0
+
+echo "--- apps"
+# commit_app <first line of the compose file> <deploy.env line>; prints the sha
+commit_app() {
+    mkdir -p "$repo/apps/delta"
+    printf '%s\n' "$1" >"$repo/apps/delta/docker-compose.yml"
+    printf 'IMAGE=example\n%s\n' "$2" >"$repo/apps/delta/deploy.env"
+    git -C "$repo" add -A
+    git -C "$repo" commit -qm "delta $1 $2"
+    git -C "$repo" rev-parse HEAD
+}
+mkdir -p "$opt/delta"
+echo delta >>"$opt/stacks/allowed"
+
+sha_a1=$(commit_app a1 KEEP_IMAGES=1)
+expect "installs an app that was never released" 0 "$sha_a1"
+assert "installs its compose file" test "$(installed delta)" = a1
+assert "installs its deploy.env" grep -qx KEEP_IMAGES=1 "$opt/delta/deploy.env"
+assert "does not start an app before its first release" test "$(up_count delta)" = 0
+
+echo IMAGE_TAG=t1 >"$opt/delta/release.env"
+sha_a2=$(commit_app a2 KEEP_IMAGES=1)
+expect "updates a released app" 0 "$sha_a2"
+assert "brings it up on its released image tag" grep -qx "up delta a2 t1" "$work/calls.log"
+
+sha_a3=$(commit_app a2 KEEP_IMAGES=3)
+expect "installs a deploy.env change" 0 "$sha_a3"
+assert "replaces deploy.env" grep -qx KEEP_IMAGES=3 "$opt/delta/deploy.env"
+assert "a deploy.env change alone restarts nothing" test "$(up_count "delta a2")" = 1
 
 exit $((failures > 0))

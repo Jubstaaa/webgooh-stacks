@@ -1,6 +1,6 @@
 # webgooh-stacks
 
-Compose definitions of third-party ready-made stacks that run on one shared server under `/opt/<stack>`, managed as code. Changes go through a pull request, a validation gate and an automatic deploy with rollback. Nobody edits the compose files on the server.
+Compose definitions of everything that runs on one shared server under `/opt/<name>`, managed as code: third-party stacks (`stacks/`) and the compose files and deploy settings of our own apps (`apps/`). It also holds the forced commands the apps' and static sites' deploy keys are bound to, so a CI key can release an image or upload a site and do nothing else on the host. Changes go through a pull request, a validation gate and an automatic deploy with rollback. Nobody edits the compose files on the server.
 
 ## Features
 
@@ -17,6 +17,7 @@ flowchart LR
 
 - **Policy gate.** Every stack is resolved with `docker compose config` and checked: published ports bound to `127.0.0.1`, no `privileged`, no `network_mode: host` and no `docker.sock` mount unless listed in `scripts/policy-exceptions.txt`, images pinned by an explicit tag (never `latest`), `restart` and `mem_limit` set, no `.env`, `.pem` or `.key` committed. Gitleaks scans the full history.
 - **The key carries no payload.** The deploy key can run one script. The only input it accepts is a 40-hex commit sha. The host fetches that commit from the fixed repository URL itself and requires it to be on `main`, so a stolen key cannot ship arbitrary compose files.
+- **App and site keys carry no commands.** Each app's deploy key is bound to `deploy-app <app>` and accepts only `release <tag> [<digest>|-] [restore]`; the compose file and every other setting come from `apps/<app>/` on the host, which passed the same policy as the stacks. Each static site's key is bound to `deploy-site <site>`: an upload confined by `rrsync` to that site's release directory, then `activate` or `rollback`. A leaked app or site key can ship an image CI built or change a site's files, never run a shell on the host.
 - **Narrow scope.** Only stacks named in the host allow-list are touched, and only their `docker-compose.yml`. `.env` (rendered by `infisical-agent`), data volumes, other files and other stacks are never modified.
 - **Adoption without churn.** A stack whose compose file is byte-identical to the installed one is skipped, so adopting a hand-installed stack is a no-op.
 - **Automatic rollback.** A new file is validated on the host, installed, brought up with `up -d --wait` and checked for stopped services. Any failure restores that stack's previous compose file and fails the run.
@@ -35,12 +36,44 @@ flowchart LR
 
 A service that really needs host networking or the Docker socket gets one line in `scripts/policy-exceptions.txt`, for example `docker-sock beszel/beszel-agent`; the pull request review is the approval.
 
+### Add an app
+
+An app is our own image, released by its repository's deploy workflow through `deploy-app`.
+
+1. Create `apps/<name>/docker-compose.yml` (image `ghcr.io/jubstaaa/<image>:${IMAGE_TAG:-latest}`, the same rules as a stack), `apps/<name>/.env.example` and `apps/<name>/deploy.env` with `IMAGE`, `SERVICE`, `CONTAINER`, `HEALTH_URL` (a host URL that touches the database), `SQLITE_DBS` (absolute paths inside `/opt/<name>`, space-separated, or empty), `KEEP_SNAPSHOTS`, `KEEP_IMAGES` and `PRIVATE_IMAGE` (`true` when the image needs a registry login).
+2. On the host, as root: create `/opt/<name>`, let `infisical-agent` render its `.env`, and add `<name>` to `/opt/stacks/allowed`. The next deploy of this repository installs the two files; the app's first release starts it.
+3. Generate the app's key and add `restrict,command="/usr/local/bin/deploy-app <name>" ssh-ed25519 <public key> gh-actions-<repo>-deploy` to `/root/.ssh/authorized_keys`. The private half goes to the app repository's deploy secret.
+
+The app repository's workflow releases with the deploy-actions `compose` action, which sends only the tag, the digest and, for a private image, a short-lived registry token. A change to the compose file or to `deploy.env` is a pull request here; deploy-stacks brings the app up again on its released tag.
+
+### Add a static site
+
+1. On the host: `install -d /opt/proxy/sites/_releases/<site>` and a Caddy site block in webgooh-proxy.
+2. Add `restrict,command="/usr/local/bin/deploy-site <site>" ssh-ed25519 <public key> gh-actions-<repo>-deploy` to `authorized_keys`.
+
+The site repository's workflow uses the deploy-actions `static` action.
+
 ### Stacks
 
 | Stack | What |
 | --- | --- |
 | `beszel` | System and container metrics hub with its agent. Notes are in `stacks/beszel/README.md`. |
 | `glitchtip` | Error tracking, Postgres 18 and GlitchTip 6 in one compose file. Setup and operation notes are in `stacks/glitchtip/README.md`. |
+
+### Apps
+
+| App | Repository | Notes |
+| --- | --- | --- |
+| `acw` | `acw-istanbul` (another owner's) | Private image, SQLite snapshots of the Payload database. |
+| `hono-telescope` | `hono-telescope` | The demo of the library. |
+| `portfolio` | `portfolio` | |
+| `standup-mr` | `standup-mr` (remote connector) | SQLite snapshots. |
+| `statbox` | `statbox` | SQLite snapshots of the API cache, 3 kept. |
+| `webgooh` | `webgooh` | SQLite snapshots. |
+
+### Static sites
+
+`brief`, `hitslop` (tailwind-hitslop), `pixelguess` (pixel-guess), `yasinrofcanin` (yasin-rofcanin) and `yasinrofcanin-beta` (yasin-rofcanin-site), served by webgooh-proxy from `/opt/proxy/sites/<site>`.
 
 `stacks/glitchtip/backup.sh` is run by Cronicle on the host from `/opt/glitchtip`. The deploy does not install helper files, only the compose file.
 
@@ -75,19 +108,23 @@ scripts/check.sh                       # resolve every stack, enforce the policy
 scripts/test/policy.test.sh            # one fixture per policy rule
 scripts/test/deploy-stacks.test.sh     # host script against a fake docker, a local git repository and a stub sync (needs flock)
 scripts/test/sync-cronicle.test.sh      # Cronicle sync against a fake API
-shellcheck scripts/*.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh
+bats scripts/test                      # deploy-app, deploy-site and the release scripts against a fake docker (needs bats, sqlite3; release-app-snapshots.bats as root)
+shellcheck -x scripts/*.sh scripts/lib/release-app.sh scripts/lib/prune-images.sh scripts/lib/release-site.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh
 ```
 
 | Path | Purpose |
 | --- | --- |
 | `stacks/<name>/` | One stack: compose file, `.env.example`, optional helpers. |
+| `apps/<name>/` | One app: compose file, `.env.example` and `deploy.env`. |
 | `scripts/check.sh` | The gate. Same script in CI and before each deploy. |
 | `scripts/policy.sh` | The stack policy on the resolved compose model. |
 | `scripts/policy-exceptions.txt` | Reviewed exceptions, `<rule> <stack>/<service>`. |
-| `scripts/deploy-stacks.sh` | Host-side forced command. |
+| `scripts/deploy-stacks.sh` | Host-side forced command of this repository's deploy key. |
+| `scripts/deploy-app.sh`, `scripts/deploy-site.sh` | Host-side forced commands of the apps' and static sites' deploy keys. |
+| `scripts/lib/` | What those two run on the host: the health-gated release with rollback and SQLite snapshots, image pruning, the atomic site switch. |
 | `scripts/sync-cronicle.sh` | Sync of `jobs/events` to the Cronicle API. |
 | `jobs/` | Cronicle event definitions, scripts and categories. |
-| `scripts/test/` | Tests for the policy, the host script and the sync. |
+| `scripts/test/` | Tests for the policy, the host scripts and the sync. |
 
 ## Deployment
 
@@ -124,14 +161,19 @@ Then fix `main` through a pull request. The next deploy overwrites the file with
 
 ```
 /usr/local/bin/deploy-stacks   copy of scripts/deploy-stacks.sh, root 0755, installed by hand
+/usr/local/bin/deploy-app      copy of scripts/deploy-app.sh, the same
+/usr/local/bin/deploy-site     copy of scripts/deploy-site.sh, the same
+/usr/local/lib/webgooh-stacks/ copy of scripts/lib/, root 0755, the same
 /opt/stacks/
-  allowed                      stack names the deploy may touch, one per line
+  allowed                      stack and app names the deploy may touch, one per line
   deploy.log                   one line per deploy, skip, rollback and refusal
   previous/<stack>.yml         compose file before the last change, for rollback
 /etc/webgooh-stacks/           root 0700
   cronicle-sync.env            CRONICLE_API_KEY and NOTIFY_EMAIL, rendered by infisical-agent, root 0600
-/opt/<stack>/
+/opt/<stack> or /opt/<app>/
   docker-compose.yml           deploy-managed, never edit by hand
+  deploy.env                   apps only, deploy-managed
+  release.env                  apps only, written by deploy-app: the running tag and the rollback target
   .env                         rendered by infisical-agent, root 0600, never in git
   ...                          data and helper files, never touched by the deploy
 ```
@@ -144,6 +186,10 @@ As root on the host, once. The host needs `git`, `flock`, `docker compose`, `jq`
 
 ```
 install -m 0755 scripts/deploy-stacks.sh /usr/local/bin/deploy-stacks
+install -m 0755 scripts/deploy-app.sh /usr/local/bin/deploy-app
+install -m 0755 scripts/deploy-site.sh /usr/local/bin/deploy-site
+install -d -m 0755 /usr/local/lib/webgooh-stacks
+install -m 0644 scripts/lib/*.sh /usr/local/lib/webgooh-stacks/
 install -d -m 0755 /opt/stacks
 printf 'glitchtip\n' > /opt/stacks/allowed
 install -d -m 0700 /etc/webgooh-stacks
@@ -161,7 +207,7 @@ Set the repository variable `STACKS_DEPLOY` to `true` last, once the script, the
 
 `restrict` disables pty, forwarding and agent use. To rotate: add the new line, update the secret, deploy, remove the old line.
 
-The host script is a copy installed by hand, deliberately not by the deploy: a release that could replace its own forced command would turn the deploy key into root on the host. After a pull request changes `scripts/deploy-stacks.sh`, reinstall it from `main` and check with `cmp /usr/local/bin/deploy-stacks scripts/deploy-stacks.sh`.
+The host scripts are copies installed by hand, deliberately not by the deploy: a release that could replace its own forced command would turn the deploy key into root on the host. After a pull request changes `scripts/deploy-*.sh` or `scripts/lib/`, reinstall them from `main` and check with `cmp`. `deploy-site` needs `rrsync`, which ships with rsync 3.2.4 and later.
 
 ## Secrets and settings
 
