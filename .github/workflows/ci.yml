@@ -32,10 +32,10 @@ jobs:
                       git --redact --exit-code 1 /repo
 
             - name: Lint shell scripts
-              run: shellcheck scripts/*.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh
+              run: shellcheck -x scripts/*.sh scripts/lib/release-app.sh scripts/lib/prune-images.sh scripts/lib/release-site.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh
 
             - name: Lint YAML
-              run: pipx run yamllint==1.37.1 -c .yamllint.yml stacks .github renovate.json .yamllint.yml
+              run: pipx run yamllint==1.37.1 -c .yamllint.yml stacks apps .github renovate.json .yamllint.yml
 
             - name: Resolve every stack and enforce the stack policy
               run: scripts/check.sh
@@ -48,3 +48,12 @@ jobs:
 
             - name: Test the Cronicle sync
               run: scripts/test/sync-cronicle.test.sh
+
+            - name: Install bats and sqlite3
+              run: sudo apt-get update -qq && sudo apt-get install -y -qq bats sqlite3 rsync
+
+            - name: Test the app and site deploy scripts
+              run: bats scripts/test
+
+            - name: Test the SQLite snapshots as root (they switch to the database owner)
+              run: sudo bats scripts/test/release-app-snapshots.bats
