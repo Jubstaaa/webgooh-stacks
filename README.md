@@ -58,6 +58,7 @@ The site repository's workflow uses the deploy-actions `static` action.
 | Stack | What |
 | --- | --- |
 | `beszel` | System and container metrics hub with its agent. Notes are in `stacks/beszel/README.md`. |
+| `cloudflared` | The Cloudflare Tunnel that is the only way into the admin hostnames (cron, metrics, errors). Notes are in `stacks/cloudflared/README.md`. |
 | `glitchtip` | Error tracking, Postgres 18 and GlitchTip 6 in one compose file. Setup and operation notes are in `stacks/glitchtip/README.md`. |
 
 ### Apps
