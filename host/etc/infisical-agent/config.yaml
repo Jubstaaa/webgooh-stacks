@@ -85,6 +85,13 @@ templates:
       execute:
         command: /usr/local/bin/env-reload cloudflared
         timeout: 180
+  - source-path: /etc/infisical-agent/templates/restic.tpl
+    destination-path: /root/.config/restic/password
+    config:
+      polling-interval: 60s
+      execute:
+        command: /usr/bin/chmod 600 /root/.config/restic/password
+        timeout: 30
   - source-path: /etc/infisical-agent/templates/glitchtip.tpl
     destination-path: /opt/glitchtip/.env
     config:

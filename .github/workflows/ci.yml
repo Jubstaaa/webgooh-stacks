@@ -55,6 +55,9 @@ jobs:
             - name: Test the image prune job
               run: scripts/test/image-prune.test.sh
 
+            - name: Test the restic backup and restore test
+              run: scripts/test/restic-backup.test.sh
+
             - name: Install bats and sqlite3
               run: sudo apt-get update -qq && sudo apt-get install -y -qq bats sqlite3 rsync
 

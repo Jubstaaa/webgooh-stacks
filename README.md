@@ -92,6 +92,8 @@ The event `EnglishCentral lesson booking` was `EnglishCentral ders rezervasyonu`
 | Job | Needs |
 | --- | --- |
 | `droplet backup` | `/root/.config/rclone/rclone.conf` on the host (crypt passwords in Infisical `droplet-deploy` / `prod` / `/backups`); the key `droplet_backup_key`, which runs `/usr/local/bin/cronicle-droplet-backup`. |
+| `restic backup` | The key `restic_backup_key`, which runs `/usr/local/bin/cronicle-restic-backup`: SQLite snapshots and `/opt` into the restic repository `rclone:spaces:webgooh-backups/restic`, 30 daily and 12 monthly snapshots kept, checked for the irreplaceable files after every run. The repository password is `RESTIC_PASSWORD` in Infisical `droplet-deploy` / `prod` / `/backups`, rendered to `/root/.config/restic/password`; the Spaces keys stay in `rclone.conf`. It runs next to `droplet backup` for its first week, then replaces it. Once on the host: `apt-get install restic`, `install -d -m 0700 /root/.config/restic`, and after the agent renders the password, `RCLONE_CONFIG=/root/.config/rclone/rclone.conf restic -r rclone:spaces:webgooh-backups/restic -p /root/.config/restic/password init`. A restore: the same flags with `restore latest --host webgooh --target <dir>`. |
+| `restic restore test` | The key `restic_restore_test_key`, which runs `/usr/local/bin/cronicle-restic-restore-test` on the 1st of every month: `restic check` reading a tenth of the data, then a restore of the latest databases, `acw/.env` and the origin certificate keys into a scratch directory, verified. |
 | `glitchtip backup` | The key `glitchtip_backup_key`, which runs `/opt/glitchtip/backup.sh`. |
 | `EnglishCentral lesson booking` | The key `ec_bot_key`, which runs `/usr/local/bin/cronicle-ec-bot`. `EC_EMAIL` and `EC_PASSWORD` in `/opt/ec-bot/.env` on the host (root, mode 600, no quotes). The image is private and is pulled at release time by `deploy-app ec-bot` with the ec-bot workflow's short-lived token; the job runs the tag in `/opt/ec-bot/release.env` and logs in nowhere. Steps in the [ec-bot README](https://github.com/Jubstaaa/ec-bot#deployment). |
 | `host drift` | The key `host_drift_key`, which runs `/usr/local/bin/cronicle-host-drift` (see Host configuration). |
@@ -106,6 +108,8 @@ from="172.16.0.0/12",restrict,command="/usr/local/bin/cronicle-ec-bot" <ec_bot_k
 from="172.16.0.0/12",restrict,command="/opt/glitchtip/backup.sh" <glitchtip_backup_key.pub>
 from="172.16.0.0/12",restrict,command="/usr/local/bin/cronicle-host-drift" <host_drift_key.pub>
 from="172.16.0.0/12",restrict,command="/usr/local/bin/cronicle-image-prune" <image_prune_key.pub>
+from="172.16.0.0/12",restrict,command="/usr/local/bin/cronicle-restic-backup" <restic_backup_key.pub>
+from="172.16.0.0/12",restrict,command="/usr/local/bin/cronicle-restic-restore-test" <restic_restore_test_key.pub>
 ```
 
 The script Cronicle sends (`jobs/scripts/forced-command.sh`) is ignored; what runs is the host copy. Like the deploy scripts, the host copies are installed by hand from `main`, so changing a job's script is a pull request plus a reinstall:
@@ -116,6 +120,8 @@ install -m 0755 jobs/scripts/ec-bot.sh /usr/local/bin/cronicle-ec-bot
 install -m 0750 stacks/glitchtip/backup.sh /opt/glitchtip/backup.sh
 install -m 0755 jobs/scripts/host-drift.sh /usr/local/bin/cronicle-host-drift
 install -m 0755 jobs/scripts/image-prune.sh /usr/local/bin/cronicle-image-prune
+install -m 0755 jobs/scripts/restic-backup.sh /usr/local/bin/cronicle-restic-backup
+install -m 0755 jobs/scripts/restic-restore-test.sh /usr/local/bin/cronicle-restic-restore-test
 ```
 
 A new SSH job: generate its key with `ssh-keygen -t ed25519 -N '' -C cronicle-<job> -f /opt/cronicle/data/.ssh/<job>_key`, add its line as above, and test from a container: `ssh -i <key> root@host.docker.internal` must run the script whatever command is asked for.

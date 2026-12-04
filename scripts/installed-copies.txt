@@ -8,4 +8,6 @@ jobs/scripts/droplet-backup.sh /usr/local/bin/cronicle-droplet-backup
 jobs/scripts/ec-bot.sh /usr/local/bin/cronicle-ec-bot
 jobs/scripts/host-drift.sh /usr/local/bin/cronicle-host-drift
 jobs/scripts/image-prune.sh /usr/local/bin/cronicle-image-prune
+jobs/scripts/restic-backup.sh /usr/local/bin/cronicle-restic-backup
+jobs/scripts/restic-restore-test.sh /usr/local/bin/cronicle-restic-restore-test
 stacks/glitchtip/backup.sh /opt/glitchtip/backup.sh
