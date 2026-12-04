@@ -3,7 +3,7 @@ services:
         image: ghcr.io/jubstaaa/acw-istanbul:${IMAGE_TAG:-latest}
         container_name: acw
         restart: unless-stopped
-        mem_limit: 512m
+        mem_limit: 768m
         #
         healthcheck:
             test:

@@ -4,7 +4,7 @@ services:
         container_name: portfolio
         restart: unless-stopped
         init: true
-        mem_limit: 256m
+        mem_limit: 128m
         pids_limit: 128
         read_only: true
         volumes:
