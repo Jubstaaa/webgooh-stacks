@@ -37,6 +37,7 @@ chmod +x "$bin/docker"
 export DEPLOY_STACKS_OPT=$opt
 export DEPLOY_STACKS_DOCKER=$bin/docker
 export DEPLOY_STACKS_LOCK=$work/deploy.lock
+export DEPLOY_STACKS_FETCH_RETRY_DELAY=0
 export DEPLOY_STACKS_REPO=$repo
 export DEPLOY_STACKS_CRONICLE_ENV=$work/cronicle-sync.env
 export FAKE_STATE=$work
