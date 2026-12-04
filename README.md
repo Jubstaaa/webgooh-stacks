@@ -95,6 +95,7 @@ The event `EnglishCentral lesson booking` was `EnglishCentral ders rezervasyonu`
 | `glitchtip backup` | The key `glitchtip_backup_key`, which runs `/opt/glitchtip/backup.sh`. |
 | `EnglishCentral lesson booking` | The key `ec_bot_key`, which runs `/usr/local/bin/cronicle-ec-bot`. `EC_EMAIL` and `EC_PASSWORD` in `/opt/ec-bot/.env` on the host (root, mode 600, no quotes). The image is private and is pulled at release time by `deploy-app ec-bot` with the ec-bot workflow's short-lived token; the job runs the tag in `/opt/ec-bot/release.env` and logs in nowhere. Steps in the [ec-bot README](https://github.com/Jubstaaa/ec-bot#deployment). |
 | `host drift` | The key `host_drift_key`, which runs `/usr/local/bin/cronicle-host-drift` (see Host configuration). |
+| `image prune` | The key `image_prune_key`, which runs `/usr/local/bin/cronicle-image-prune` on Sundays: dangling layers and third-party images no container uses. The apps' images stay with deploy-app, which keeps each app's live and rollback tag; `docker image prune -a` would remove the rollback image. |
 | `brief weekly` | `BRIEF_GH_TOKEN` (fine-grained, Actions read and write on `Jubstaaa/brief` only) in Infisical `droplet-deploy` / `prod` / `/cronicle`, rendered into the Cronicle container environment by `cronicle.tpl`. It dispatches `weekly.yml` on Tuesdays 09:00 Istanbul; a GitHub `schedule` is not used because it starts late or not at all and is disabled after 60 days of inactivity in a public repository. |
 
 The SSH jobs never get a shell on the host. Each one has its own key in `/opt/cronicle/data/.ssh` (root, 0600), bound in `/root/.ssh/authorized_keys` to one script and to the Docker networks:
@@ -104,6 +105,7 @@ from="172.16.0.0/12",restrict,command="/usr/local/bin/cronicle-droplet-backup" <
 from="172.16.0.0/12",restrict,command="/usr/local/bin/cronicle-ec-bot" <ec_bot_key.pub>
 from="172.16.0.0/12",restrict,command="/opt/glitchtip/backup.sh" <glitchtip_backup_key.pub>
 from="172.16.0.0/12",restrict,command="/usr/local/bin/cronicle-host-drift" <host_drift_key.pub>
+from="172.16.0.0/12",restrict,command="/usr/local/bin/cronicle-image-prune" <image_prune_key.pub>
 ```
 
 The script Cronicle sends (`jobs/scripts/forced-command.sh`) is ignored; what runs is the host copy. Like the deploy scripts, the host copies are installed by hand from `main`, so changing a job's script is a pull request plus a reinstall:
@@ -113,6 +115,7 @@ install -m 0755 jobs/scripts/droplet-backup.sh /usr/local/bin/cronicle-droplet-b
 install -m 0755 jobs/scripts/ec-bot.sh /usr/local/bin/cronicle-ec-bot
 install -m 0750 stacks/glitchtip/backup.sh /opt/glitchtip/backup.sh
 install -m 0755 jobs/scripts/host-drift.sh /usr/local/bin/cronicle-host-drift
+install -m 0755 jobs/scripts/image-prune.sh /usr/local/bin/cronicle-image-prune
 ```
 
 A new SSH job: generate its key with `ssh-keygen -t ed25519 -N '' -C cronicle-<job> -f /opt/cronicle/data/.ssh/<job>_key`, add its line as above, and test from a container: `ssh -i <key> root@host.docker.internal` must run the script whatever command is asked for.
