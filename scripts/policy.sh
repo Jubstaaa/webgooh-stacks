@@ -23,9 +23,15 @@ list() { jq -r "$1" "$config"; }
 for service in $(list '.services | keys[]'); do
     svc=".services[\"$service\"]"
 
+    # A digest pins third-party images; Renovate (docker:pinDigests) raises them as PRs.
+    # Our own app images are tagged with the 40-hex commit SHA CI pushed, which deploy-app
+    # verifies against the registry, so that tag counts as a pin.
     image=$(list "$svc.image // \"\"")
-    if [[ -z $image ]] || [[ $image != *@sha256:* && ${image##*/} != *:* ]] || [[ ${image%%@*} == *:latest ]]; then
-        fail "$service: image '$image' must be pinned by an explicit tag other than latest"
+    name=${image%%@*}
+    tag=${name##*/}
+    [[ $tag == *:* ]] && tag=${tag##*:} || tag=""
+    if [[ $tag == latest ]] || { [[ $image != *@sha256:* ]] && ! [[ $tag =~ ^[0-9a-f]{40}$ ]]; }; then
+        fail "$service: image '$image' must be pinned by digest (tag@sha256:...) or a commit-SHA tag, never latest"
     fi
 
     [[ $(list "$svc.restart // \"\"") != "" ]] || fail "$service: restart policy is missing"
