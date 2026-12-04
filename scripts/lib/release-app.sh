@@ -103,12 +103,13 @@ healthy() {
 }
 
 prev=$(docker inspect --format '{{.Config.Image}}' "$container" 2>/dev/null | sed 's/.*://') || true
-prev=${prev:-latest}
-prev_digest=$(recorded_digest "$prev")
+# Empty on an app's first release: nothing runs, so there is nothing to roll back to.
+prev_digest=""
+[[ -z "$prev" ]] || prev_digest=$(recorded_digest "$prev")
 [[ -z "$prev_digest" || "$prev_digest" =~ ^sha256:[0-9a-f]{64}$ ]] ||
     fail "release.env records a malformed digest '$prev_digest' for $prev"
-echo "deploying $image:$new${new_digest:+@$new_digest} (running: $prev${prev_digest:+@$prev_digest})"
-if ((${#dbs[@]})) && [[ ! "$prev" =~ ^[A-Za-z0-9._-]+$ ]]; then
+echo "deploying $image:$new${new_digest:+@$new_digest} (running: ${prev:-nothing}${prev_digest:+@$prev_digest})"
+if ((${#dbs[@]})) && [[ -n "$prev" && ! "$prev" =~ ^[A-Za-z0-9._-]+$ ]]; then
     fail "cannot name snapshots after the running tag '$prev'; deploy by tag first"
 fi
 
@@ -149,13 +150,13 @@ if ((${#dbs[@]})); then
     chmod 711 "$snapshot_dir"
     stamp=$(date -u +%Y%m%dT%H%M%SZ)
     for db in "${dbs[@]}"; do
-        snapshot "$db" "$prev" "$stamp"
+        snapshot "$db" "${prev:-initial}" "$stamp"
     done
 fi
 
 if ((${#wanted[@]})) && ! restore_all "${wanted[@]}"; then
-    echo "::error::could not restore the snapshots of $new; it was not started, restarting $prev"
-    healthy "$prev" "$prev_digest" || echo "::error::$prev did not come back either; production is likely down"
+    echo "::error::could not restore the snapshots of $new; it was not started"
+    [[ -z "$prev" ]] || healthy "$prev" "$prev_digest" || echo "::error::$prev did not come back either; production is likely down"
     exit 1
 fi
 
@@ -164,7 +165,7 @@ if healthy "$new" "$new_digest"; then
     {
         echo "IMAGE_TAG=$new"
         [[ -z "$new_digest" ]] || echo "IMAGE_DIGEST=$new_digest"
-        echo "PREVIOUS_TAG=$prev"
+        [[ -z "$prev" ]] || echo "PREVIOUS_TAG=$prev"
         [[ -z "$prev_digest" ]] || echo "PREVIOUS_DIGEST=$prev_digest"
         echo "DEPLOYED_AT=$(date -u +%FT%TZ)"
     } >release.env
@@ -176,7 +177,7 @@ if healthy "$new" "$new_digest"; then
     exit 0
 fi
 
-echo "::error::$new failed its health check; rolling back to $prev"
+echo "::error::$new failed its health check${prev:+; rolling back to $prev}"
 IMAGE_TAG="$new" docker compose logs --tail 200 "$service" || true
 if ((${#taken[@]})); then
     pairs=()
@@ -188,7 +189,9 @@ if ((${#taken[@]})); then
     restore_all "${pairs[@]}" ||
         echo "::error::COULD NOT RESTORE THE DATABASE SNAPSHOTS; $prev starts on the databases $new left behind"
 fi
-if healthy "$prev" "$prev_digest"; then
+if [[ -z "$prev" ]]; then
+    echo "::error::this was the first release, so there is nothing to roll back to"
+elif healthy "$prev" "$prev_digest"; then
     echo "::error::rolled back; production is serving $prev"
 else
     echo "::error::ROLLBACK TO $prev FAILED; production is likely down"

@@ -41,8 +41,7 @@ remove() {
 while IFS=$'\t' read -r _ tag id; do
     if [[ "$tag" == "<none>" ]]; then
         remove "$id"
-    elif [[ "$tag" == latest || -n "${kept[$tag]:-}" ]]; then
-        # The compose file falls back to :latest when IMAGE_TAG is unset.
+    elif [[ -n "${kept[$tag]:-}" ]]; then
         continue
     elif ((${#kept[@]} < keep)); then
         kept["$tag"]=1

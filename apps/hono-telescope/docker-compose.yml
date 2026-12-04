@@ -1,6 +1,6 @@
 services:
     app:
-        image: ghcr.io/jubstaaa/hono-telescope:${IMAGE_TAG:-latest}
+        image: ghcr.io/jubstaaa/hono-telescope:${IMAGE_TAG:?the release tag deploy-app passes}
         container_name: hono-telescope
         restart: unless-stopped
         mem_limit: 128m
