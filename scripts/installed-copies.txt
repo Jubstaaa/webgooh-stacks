@@ -1,0 +1,11 @@
+# Scripts installed on the host by hand from this repository: <repository path> <host path>.
+# A pair ending in / compares every file of the directory. host-drift.sh reads this list.
+scripts/deploy-stacks.sh /usr/local/bin/deploy-stacks
+scripts/deploy-app.sh /usr/local/bin/deploy-app
+scripts/deploy-site.sh /usr/local/bin/deploy-site
+scripts/lib/ /usr/local/lib/webgooh-stacks/
+jobs/scripts/droplet-backup.sh /usr/local/bin/cronicle-droplet-backup
+jobs/scripts/ec-bot.sh /usr/local/bin/cronicle-ec-bot
+jobs/scripts/host-drift.sh /usr/local/bin/cronicle-host-drift
+jobs/scripts/image-prune.sh /usr/local/bin/cronicle-image-prune
+stacks/glitchtip/backup.sh /opt/glitchtip/backup.sh
