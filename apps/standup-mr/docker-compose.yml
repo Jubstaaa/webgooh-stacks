@@ -1,6 +1,6 @@
 services:
     app:
-        image: ghcr.io/jubstaaa/standup-mr-remote:${IMAGE_TAG:-latest}
+        image: ghcr.io/jubstaaa/standup-mr-remote:${IMAGE_TAG:?the release tag deploy-app passes}
         container_name: standup-mr
         restart: unless-stopped
         mem_limit: 192m

@@ -43,10 +43,16 @@ work=""
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$LOG" >&2; }
 die() { log "FAILED ${sha:-input}: $*"; exit 1; }
 
+# An app's compose file requires IMAGE_TAG and has no fallback, so every call gets the
+# released tag. Before an app's first release there is none: the placeholder only lets
+# `config` and `ps` resolve the file, and deploy_stack never starts an app without one.
+UNRELEASED_TAG=0000000000000000000000000000000000000000
+
 compose() {
-    local stack=$1 file=$2
+    local stack=$1 file=$2 tag
     shift 2
-    "$DOCKER" compose --project-directory "$OPT/$stack" -p "$stack" -f "$file" "$@"
+    tag=$(release_tag "$stack")
+    IMAGE_TAG=${tag:-$UNRELEASED_TAG} "$DOCKER" compose --project-directory "$OPT/$stack" -p "$stack" -f "$file" "$@"
 }
 
 require_sha() {
@@ -79,7 +85,7 @@ release_tag() {
 }
 
 bring_up() {
-    IMAGE_TAG=$(release_tag "$1") compose "$1" "$OPT/$1/docker-compose.yml" up -d --wait --wait-timeout "$WAIT_TIMEOUT" >&2
+    compose "$1" "$OPT/$1/docker-compose.yml" up -d --wait --wait-timeout "$WAIT_TIMEOUT" >&2
 }
 
 # Prints "stacks" or "apps", whichever directory defines <name> at the release, or

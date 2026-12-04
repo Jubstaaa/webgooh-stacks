@@ -51,6 +51,22 @@ images() {
     grep -qx 'PREVIOUS_TAG=old' "$app_dir/release.env"
 }
 
+@test "a first release records no previous tag" {
+    deploy new
+    [ "$status" -eq 0 ]
+    grep -qx 'IMAGE_TAG=new' "$app_dir/release.env"
+    ! grep -q '^PREVIOUS_TAG=' "$app_dir/release.env"
+}
+
+@test "an unhealthy first release fails without a rollback target" {
+    export FAKE_UNHEALTHY=new
+    deploy new
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"first release, so there is nothing to roll back to"* ]]
+    [[ "$output" != *"latest"* ]]
+    [ ! -e "$app_dir/release.env" ]
+}
+
 @test "an unhealthy deploy rolls back to the running tag and fails" {
     export FAKE_RUNNING="$image:old" FAKE_UNHEALTHY=new
     deploy new
@@ -174,14 +190,14 @@ images() {
     ! grep -q "image rm $image:b$" "$FAKE_LOG"
 }
 
-@test "prune leaves the latest tag alone and removes untagged images by id" {
+@test "prune removes a stale latest tag and untagged images by id" {
     release c b
     images '2026-11-19 03:00:00 +0000 UTC\tc\tid-c' \
         '2026-11-19 02:00:00 +0000 UTC\tb\tid-b' \
         '2026-11-01 00:00:00 +0000 UTC\tlatest\tid-l' \
         '2026-10-01 00:00:00 +0000 UTC\t<none>\tid-n'
     prune 2
-    ! grep -q "image rm $image:latest" "$FAKE_LOG"
+    grep -qx "docker image rm $image:latest" "$FAKE_LOG"
     grep -qx "docker image rm id-n" "$FAKE_LOG"
 }
 

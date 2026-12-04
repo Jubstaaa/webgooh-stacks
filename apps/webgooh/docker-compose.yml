@@ -1,6 +1,6 @@
 services:
     web:
-        image: ghcr.io/jubstaaa/webgooh:${IMAGE_TAG:-latest}
+        image: ghcr.io/jubstaaa/webgooh:${IMAGE_TAG:?the release tag deploy-app passes}
         container_name: webgooh
         restart: unless-stopped
         mem_limit: 256m

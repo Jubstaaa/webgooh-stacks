@@ -1,6 +1,6 @@
 services:
     app:
-        image: ghcr.io/jubstaaa/statbox:${IMAGE_TAG:-latest}
+        image: ghcr.io/jubstaaa/statbox:${IMAGE_TAG:?the release tag deploy-app passes}
         container_name: statbox
         restart: unless-stopped
         mem_limit: 256m
