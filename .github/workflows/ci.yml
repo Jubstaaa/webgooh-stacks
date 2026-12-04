@@ -52,6 +52,9 @@ jobs:
             - name: Test the host drift check
               run: scripts/test/host-drift.test.sh
 
+            - name: Test the image prune job
+              run: scripts/test/image-prune.test.sh
+
             - name: Install bats and sqlite3
               run: sudo apt-get update -qq && sudo apt-get install -y -qq bats sqlite3 rsync
 
