@@ -6,9 +6,9 @@
     "notes": "Nightly off-droplet backup: consistent SQLite snapshots plus the /opt archive, uploaded to the private webgooh-backups Spaces bucket. Log: /var/log/droplet-backup.log",
     "notify_fail": "${NOTIFY_EMAIL}",
     "params": {
-        "script_file": "scripts/droplet-backup.sh",
+        "script_file": "scripts/forced-command.sh",
         "ssh_cmd": "bash -",
-        "ssh_host": "sftp://root@host.docker.internal:22?privateKey=/opt/cronicle/data/.ssh/host_key"
+        "ssh_host": "sftp://root@host.docker.internal:22?privateKey=/opt/cronicle/data/.ssh/droplet_backup_key"
     },
     "plugin": "sshplug",
     "retries": 1,
