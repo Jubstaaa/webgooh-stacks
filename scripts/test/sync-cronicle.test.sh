@@ -6,6 +6,7 @@ set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 sync=$here/../sync-cronicle.sh
+events=$(find "$here/../../jobs/events" -name '*.json' | wc -l | tr -d ' ')
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
@@ -49,11 +50,11 @@ assert() {
 
 echo '{"code":0,"rows":[]}' >"$work/schedule.json"
 run plan
-assert "plan reports four creates" test "$(grep -c '^create:' "$work/out.log")" = 4
+assert "plan reports a create for every event" test "$(grep -c '^create:' "$work/out.log")" = "$events"
 assert "plan writes nothing" test ! -s "$work/writes.log"
 
 run apply
-assert "apply creates every event" test "$(grep -c '^create_event ' "$work/writes.log")" = 4
+assert "apply creates every event" test "$(grep -c '^create_event ' "$work/writes.log")" = "$events"
 assert "apply resolves categories to ids" grep -q '"category":"c-server"' "$work/writes.log"
 assert "apply inlines script_file as script" grep -q 'restrict,command' "$work/writes.log"
 assert "apply substitutes the notify address" grep -q 'ops@example.invalid' "$work/writes.log"

@@ -94,6 +94,7 @@ The event `EnglishCentral lesson booking` was `EnglishCentral ders rezervasyonu`
 | `droplet backup` | `/root/.config/rclone/rclone.conf` on the host (crypt passwords in Infisical `droplet-deploy` / `prod` / `/backups`); the key `droplet_backup_key`, which runs `/usr/local/bin/cronicle-droplet-backup`. |
 | `glitchtip backup` | The key `glitchtip_backup_key`, which runs `/opt/glitchtip/backup.sh`. |
 | `EnglishCentral lesson booking` | The key `ec_bot_key`, which runs `/usr/local/bin/cronicle-ec-bot`. `EC_EMAIL` and `EC_PASSWORD` in `/opt/ec-bot/.env` on the host (root, mode 600, no quotes). The image is private and is pulled at release time by `deploy-app ec-bot` with the ec-bot workflow's short-lived token; the job runs the tag in `/opt/ec-bot/release.env` and logs in nowhere. Steps in the [ec-bot README](https://github.com/Jubstaaa/ec-bot#deployment). |
+| `host drift` | The key `host_drift_key`, which runs `/usr/local/bin/cronicle-host-drift` (see Host configuration). |
 | `brief weekly` | `BRIEF_GH_TOKEN` (fine-grained, Actions read and write on `Jubstaaa/brief` only) in Infisical `droplet-deploy` / `prod` / `/cronicle`, rendered into the Cronicle container environment by `cronicle.tpl`. It dispatches `weekly.yml` on Tuesdays 09:00 Istanbul; a GitHub `schedule` is not used because it starts late or not at all and is disabled after 60 days of inactivity in a public repository. |
 
 The SSH jobs never get a shell on the host. Each one has its own key in `/opt/cronicle/data/.ssh` (root, 0600), bound in `/root/.ssh/authorized_keys` to one script and to the Docker networks:
@@ -102,6 +103,7 @@ The SSH jobs never get a shell on the host. Each one has its own key in `/opt/cr
 from="172.16.0.0/12",restrict,command="/usr/local/bin/cronicle-droplet-backup" <droplet_backup_key.pub>
 from="172.16.0.0/12",restrict,command="/usr/local/bin/cronicle-ec-bot" <ec_bot_key.pub>
 from="172.16.0.0/12",restrict,command="/opt/glitchtip/backup.sh" <glitchtip_backup_key.pub>
+from="172.16.0.0/12",restrict,command="/usr/local/bin/cronicle-host-drift" <host_drift_key.pub>
 ```
 
 The script Cronicle sends (`jobs/scripts/forced-command.sh`) is ignored; what runs is the host copy. Like the deploy scripts, the host copies are installed by hand from `main`, so changing a job's script is a pull request plus a reinstall:
@@ -110,6 +112,7 @@ The script Cronicle sends (`jobs/scripts/forced-command.sh`) is ignored; what ru
 install -m 0755 jobs/scripts/droplet-backup.sh /usr/local/bin/cronicle-droplet-backup
 install -m 0755 jobs/scripts/ec-bot.sh /usr/local/bin/cronicle-ec-bot
 install -m 0750 stacks/glitchtip/backup.sh /opt/glitchtip/backup.sh
+install -m 0755 jobs/scripts/host-drift.sh /usr/local/bin/cronicle-host-drift
 ```
 
 A new SSH job: generate its key with `ssh-keygen -t ed25519 -N '' -C cronicle-<job> -f /opt/cronicle/data/.ssh/<job>_key`, add its line as above, and test from a container: `ssh -i <key> root@host.docker.internal` must run the script whatever command is asked for.
@@ -224,6 +227,18 @@ Set the repository variable `STACKS_DEPLOY` to `true` last, once the script, the
 `restrict` disables pty, forwarding and agent use. To rotate: add the new line, update the secret, deploy, remove the old line.
 
 The host scripts are copies installed by hand, deliberately not by the deploy: a release that could replace its own forced command would turn the deploy key into root on the host. After a pull request changes `scripts/deploy-*.sh` or `scripts/lib/`, reinstall them from `main` and check with `cmp`. `deploy-site` needs `rrsync`, which ships with rsync 3.2.4 and later.
+
+### Host configuration
+
+`host/` holds the host's own configuration at its path on the host: `host/etc/ssh/sshd_config.d/99-hardening.conf` is `/etc/ssh/sshd_config.d/99-hardening.conf`. It covers the infisical-agent config, templates and unit, `env-reload`, Cronicle's compose file, `config.json` and mail templates, sshd, fail2ban, ufw, Docker's `daemon.json`, and `authorized_keys`. No file holds a secret: templates name Infisical keys, and `authorized_keys` holds public keys. The two addresses Cronicle mails from and logs in to SMTP with live in Infisical (`CRONICLE_email_from`, `CRONICLE_mail_options__auth__user`), because this repository is public. Not covered: `rclone.conf` (crypt passwords), Cronicle's `setup.json` (first start only) and its data.
+
+Nothing installs these files. A change is a pull request, and after the merge it is installed by hand, then reloaded:
+
+```
+install -m 0644 host/etc/ssh/sshd_config.d/99-hardening.conf /etc/ssh/sshd_config.d/ && sshd -t && systemctl reload ssh
+```
+
+The `host drift` Cronicle job compares the host with `host/` on `main` every morning. It lists files that differ, are missing, or sit unlisted in a managed directory (the infisical-agent templates, Cronicle's mail templates), by name only, and fails, so a hand edit on the host or an install that was forgotten shows up as a failed job.
 
 ## Secrets and settings
 
