@@ -29,6 +29,7 @@ REPO_URL=${DEPLOY_STACKS_REPO:-https://github.com/Jubstaaa/webgooh-stacks.git}
 DOCKER=${DEPLOY_STACKS_DOCKER:-docker}
 LOCK=${DEPLOY_STACKS_LOCK:-/run/deploy-stacks.lock}
 WAIT_TIMEOUT=${DEPLOY_STACKS_WAIT_TIMEOUT:-180}
+FETCH_RETRY_DELAY=${DEPLOY_STACKS_FETCH_RETRY_DELAY:-5}
 SYNC_ENV=${DEPLOY_STACKS_CRONICLE_ENV:-/etc/webgooh-stacks/cronicle-sync.env}
 CRONICLE_LOCAL_URL=http://127.0.0.1:3012
 ALLOWED=$STATE/allowed
@@ -57,7 +58,13 @@ fetch_release() {
     work=$(mktemp -d)
     git init -q "$work"
     export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
-    git -C "$work" fetch -q --no-tags "$REPO_URL" main:refs/heads/main || die "cannot fetch main"
+    # GitHub resets the droplet's connection now and then; a fetch is safe to repeat.
+    local attempt
+    for attempt in 1 2 3; do
+        git -C "$work" fetch -q --no-tags "$REPO_URL" main:refs/heads/main && break
+        ((attempt < 3)) || die "cannot fetch main"
+        sleep "$FETCH_RETRY_DELAY"
+    done
     git -C "$work" merge-base --is-ancestor "$sha" main 2>/dev/null || die "$sha is not on main"
 }
 
