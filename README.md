@@ -241,7 +241,7 @@ Nothing installs these files. A change is a pull request, and after the merge it
 install -m 0644 host/etc/ssh/sshd_config.d/99-hardening.conf /etc/ssh/sshd_config.d/ && sshd -t && systemctl reload ssh
 ```
 
-The `host drift` Cronicle job compares the host with `host/` on `main` every morning. It lists files that differ, are missing, or sit unlisted in a managed directory (the infisical-agent templates, Cronicle's mail templates), by name only, and fails, so a hand edit on the host or an install that was forgotten shows up as a failed job.
+The `host drift` Cronicle job compares the host with `host/` on `main` every morning, and the scripts installed by hand (`scripts/installed-copies.txt`: the deploy scripts, their library and the job scripts) with their copies. It lists files that differ, are missing, or sit unlisted in a managed directory (the infisical-agent templates, Cronicle's mail templates), by name only, and fails, so a hand edit on the host or an install that was forgotten shows up as a failed job.
 
 ## Secrets and settings
 

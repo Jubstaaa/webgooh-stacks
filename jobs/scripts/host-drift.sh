@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installed as /usr/local/bin/cronicle-host-drift and run by Cronicle through the
 # forced command of host_drift_key. Compares every file under host/ on main with the
-# same path on this host, and lists the files in the directories host/ manages that
+# same path on this host, and the scripts listed in scripts/installed-copies.txt with
+# their installed copies, and lists the files in the directories host/ manages that
 # main does not have. It prints names only, never contents, and exits 1 on any
 # difference so Cronicle reports a failure. Nothing is changed: a merged change to
 # host/ is installed by hand, as the README describes.
@@ -14,13 +15,12 @@ MANAGED_DIRS=(/etc/infisical-agent/templates /opt/cronicle/conf/emails)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
-git clone -q --depth 1 --filter=blob:none --sparse "$REPO_URL" "$work/repo"
-git -C "$work/repo" sparse-checkout set host
+git clone -q --depth 1 "$REPO_URL" "$work/repo"
 main=$(git -C "$work/repo" rev-parse --short HEAD)
 
 drift=0
-while IFS= read -r -d '' file; do
-    path=${file#"$work/repo/host"}
+compare() {
+    local file=$1 path=$2
     if [[ ! -e $ROOT$path ]]; then
         echo "missing on the host: $path"
         drift=1
@@ -28,7 +28,22 @@ while IFS= read -r -d '' file; do
         echo "differs from main: $path"
         drift=1
     fi
+}
+
+while IFS= read -r -d '' file; do
+    compare "$file" "${file#"$work/repo/host"}"
 done < <(find "$work/repo/host" -type f -print0 | sort -z)
+
+while read -r src dst; do
+    [[ -z $src || $src == \#* ]] && continue
+    if [[ $src == */ ]]; then
+        for file in "$work/repo/$src"*; do
+            [[ -f $file ]] && compare "$file" "$dst$(basename "$file")"
+        done
+    else
+        compare "$work/repo/$src" "$dst"
+    fi
+done <"$work/repo/scripts/installed-copies.txt"
 
 for dir in "${MANAGED_DIRS[@]}"; do
     [[ -d $ROOT$dir ]] || continue
