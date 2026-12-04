@@ -7,9 +7,9 @@
     "notes": "Books an Open Talk lesson for each of today and the next four days that has none, preferring evening slots by weekday and favorite tutors. The site allows one lesson a day, so a second attempt on the same day is skipped silently. Runs the pinned image of https://github.com/Jubstaaa/ec-bot on the host.",
     "notify_fail": "${NOTIFY_EMAIL}",
     "params": {
-        "script_file": "scripts/ec-bot.sh",
+        "script_file": "scripts/forced-command.sh",
         "ssh_cmd": "bash -",
-        "ssh_host": "sftp://root@host.docker.internal:22?privateKey=/opt/cronicle/data/.ssh/host_key"
+        "ssh_host": "sftp://root@host.docker.internal:22?privateKey=/opt/cronicle/data/.ssh/ec_bot_key"
     },
     "plugin": "sshplug",
     "replaces": ["EnglishCentral ders rezervasyonu"],

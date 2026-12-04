@@ -1,12 +1,12 @@
 {
     "catch_up": 1,
     "category": "Server",
-    "enabled": 0,
+    "enabled": 1,
     "max_children": 0,
     "notes": "Nightly pg_dump of GlitchTip through /opt/glitchtip/backup.sh, 15 minutes before droplet backup. Disabled until the restricted key glitchtip_backup_key exists (see the README of this repository).",
     "notify_fail": "${NOTIFY_EMAIL}",
     "params": {
-        "script_file": "scripts/glitchtip-backup.sh",
+        "script_file": "scripts/forced-command.sh",
         "ssh_cmd": "bash -",
         "ssh_host": "sftp://root@host.docker.internal:22?privateKey=/opt/cronicle/data/.ssh/glitchtip_backup_key"
     },
