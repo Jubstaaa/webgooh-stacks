@@ -49,6 +49,7 @@ services:
         environment:
             SERVER_ROLE: all_in_one
             VALKEY_URL: ''
+            GLITCHTIP_RETENTION_DAYS: '30'
             ENABLE_ADMIN: 'False'
             ENABLE_OPENAPI: 'False'
             GLITCHTIP_ENABLE_MCP: 'False'
