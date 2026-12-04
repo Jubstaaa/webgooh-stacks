@@ -14,7 +14,7 @@ mkdir -p stacks/demo
 : >exceptions.txt
 failures=0
 
-good='{"image":"nginx:1.27","restart":"unless-stopped","mem_limit":"128m","ports":[{"host_ip":"127.0.0.1","published":"8080"}]}'
+good='{"image":"nginx:1.27@sha256:0000000000000000000000000000000000000000000000000000000000000001","restart":"unless-stopped","mem_limit":"128m","ports":[{"host_ip":"127.0.0.1","published":"8080"}]}'
 
 run_policy() {
     jq -n --argjson svc "$1" '{services: {app: $svc}}' >model.json
@@ -35,9 +35,13 @@ expect() {
 mutate() { jq -c "$1" <<<"$good"; }
 
 expect "good service passes" 0 "$good"
-expect "digest-only pin passes" 0 "$(mutate '.image = "nginx@sha256:abc"')"
+expect "digest-only pin passes" 0 "$(mutate '.image = "nginx@sha256:0000000000000000000000000000000000000000000000000000000000000001"')"
+expect "commit-SHA tag passes" 0 "$(mutate '.image = "ghcr.io/owner/app:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"')"
+expect "tag without digest fails" 1 "$(mutate '.image = "nginx:1.27"')"
+expect "short SHA tag fails" 1 "$(mutate '.image = "ghcr.io/owner/app:abc1234"')"
 expect "untagged image fails" 1 "$(mutate '.image = "nginx"')"
 expect "latest tag fails" 1 "$(mutate '.image = "nginx:latest"')"
+expect "latest with a digest still fails" 1 "$(mutate '.image = "nginx:latest@sha256:0000000000000000000000000000000000000000000000000000000000000001"')"
 expect "registry port is not a tag" 1 "$(mutate '.image = "localhost:5000/nginx"')"
 expect "missing restart fails" 1 "$(mutate 'del(.restart)')"
 expect "missing mem_limit fails" 1 "$(mutate 'del(.mem_limit)')"
