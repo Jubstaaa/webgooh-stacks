@@ -44,6 +44,8 @@ An app is our own image, released by its repository's deploy workflow through `d
 2. On the host, as root: create `/opt/<name>`, let `infisical-agent` render its `.env`, and add `<name>` to `/opt/stacks/allowed`. The next deploy of this repository installs the two files; the app's first release starts it.
 3. Generate the app's key and add `restrict,command="/usr/local/bin/deploy-app <name>" ssh-ed25519 <public key> gh-actions-<repo>-deploy` to `/root/.ssh/authorized_keys`. The private half goes to the app repository's deploy secret.
 
+A scheduled job instead of a service gets only `apps/<name>/deploy.env` with `KIND=job`, `IMAGE`, `KEEP_IMAGES` and `PRIVATE_IMAGE`: a release pulls the image with the deploy's token and writes its tag to `/opt/<name>/release.env`, which the job's script in `jobs/scripts/` reads.
+
 The app repository's workflow releases with the deploy-actions `compose` action, which sends only the tag, the digest and, for a private image, a short-lived registry token. A change to the compose file or to `deploy.env` is a pull request here; deploy-stacks brings the app up again on its released tag.
 
 ### Add a static site
@@ -65,12 +67,13 @@ The site repository's workflow uses the deploy-actions `static` action.
 
 | App | Repository | Notes |
 | --- | --- | --- |
-| `acw` | `acw-istanbul` (another owner's) | Private image, SQLite snapshots of the Payload database. |
+| `acw` | `acw-istanbul` | Private image, SQLite snapshots of the Payload database. |
 | `hono-telescope` | `hono-telescope` | The demo of the library. |
 | `portfolio` | `portfolio` | |
 | `standup-mr` | `standup-mr` (remote connector) | SQLite snapshots. |
 | `statbox` | `statbox` | SQLite snapshots of the API cache, 3 kept. |
 | `webgooh` | `webgooh` | SQLite snapshots. |
+| `ec-bot` | `ec-bot` | A scheduled job (`KIND=job`): no compose file; a release only pulls the private image and records its tag, and the Cronicle job runs it. |
 
 ### Static sites
 
@@ -90,7 +93,7 @@ The event `EnglishCentral lesson booking` was `EnglishCentral ders rezervasyonu`
 | --- | --- |
 | `droplet backup` | `/root/.config/rclone/rclone.conf` on the host (crypt passwords in Infisical `droplet-deploy` / `prod` / `/backups`); the key `droplet_backup_key`, which runs `/usr/local/bin/cronicle-droplet-backup`. |
 | `glitchtip backup` | The key `glitchtip_backup_key`, which runs `/opt/glitchtip/backup.sh`. |
-| `EnglishCentral lesson booking` | The key `ec_bot_key`, which runs `/usr/local/bin/cronicle-ec-bot`. `EC_EMAIL` and `EC_PASSWORD` in `/opt/ec-bot/.env` on the host (root, mode 600, no quotes). The image is private: the job logs in to ghcr.io in its own `DOCKER_CONFIG` (`/opt/ec-bot/docker`, so the acw and webgooh deploy logins never overwrite it) with `GHCR_READ_TOKEN` (classic token, `read:packages` only) from `/opt/ec-bot/registry.env`, rendered by `infisical-agent` from `droplet-deploy` / `prod` / `/ec-bot`; the token never enters the container. Steps in the [ec-bot README](https://github.com/Jubstaaa/ec-bot#deployment). |
+| `EnglishCentral lesson booking` | The key `ec_bot_key`, which runs `/usr/local/bin/cronicle-ec-bot`. `EC_EMAIL` and `EC_PASSWORD` in `/opt/ec-bot/.env` on the host (root, mode 600, no quotes). The image is private and is pulled at release time by `deploy-app ec-bot` with the ec-bot workflow's short-lived token; the job runs the tag in `/opt/ec-bot/release.env` and logs in nowhere. Steps in the [ec-bot README](https://github.com/Jubstaaa/ec-bot#deployment). |
 | `brief weekly` | `BRIEF_GH_TOKEN` (fine-grained, Actions read and write on `Jubstaaa/brief` only) in Infisical `droplet-deploy` / `prod` / `/cronicle`, rendered into the Cronicle container environment by `cronicle.tpl`. It dispatches `weekly.yml` on Tuesdays 09:00 Istanbul; a GitHub `schedule` is not used because it starts late or not at all and is disabled after 60 days of inactivity in a public repository. |
 
 The SSH jobs never get a shell on the host. Each one has its own key in `/opt/cronicle/data/.ssh` (root, 0600), bound in `/root/.ssh/authorized_keys` to one script and to the Docker networks:

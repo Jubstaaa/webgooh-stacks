@@ -10,6 +10,8 @@ trap 'rm -rf "$work"' EXIT
 
 for dir in stacks/*/ apps/*/; do
     stack=$(basename "$dir")
+    # A scheduled job (apps/<name>/deploy.env only) has no compose file to check.
+    [[ -f $dir/docker-compose.yml ]] || continue
     echo "::group::$stack"
     mkdir -p "$work/$stack"
     cp -R "$dir/." "$work/$stack/"
