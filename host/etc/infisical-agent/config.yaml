@@ -78,6 +78,13 @@ templates:
       execute:
         command: /usr/local/bin/env-reload cronicle
         timeout: 180
+  - source-path: /etc/infisical-agent/templates/cloudflared.tpl
+    destination-path: /opt/cloudflared/.env
+    config:
+      polling-interval: 60s
+      execute:
+        command: /usr/local/bin/env-reload cloudflared
+        timeout: 180
   - source-path: /etc/infisical-agent/templates/glitchtip.tpl
     destination-path: /opt/glitchtip/.env
     config:
