@@ -1,0 +1,94 @@
+# Renders each app's .env from its Infisical prod environment and hands the
+# reload to env-reload, which recreates the container only when the rendered
+# content actually changed. Infisical is the source of truth; every .env under
+# /opt is a generated artifact and editing one by hand is overwritten silently.
+infisical:
+  address: "https://eu.infisical.com"
+auth:
+  type: "universal-auth"
+  config:
+    client-id: "/etc/infisical-agent/client-id"
+    client-secret: "/etc/infisical-agent/client-secret"
+    remove_client_secret_on_read: false
+sinks:
+  - type: "file"
+    config:
+      path: "/var/lib/infisical-agent/access-token"
+templates:
+  - source-path: /etc/infisical-agent/templates/acw.tpl
+    destination-path: /opt/acw/.env
+    config:
+      polling-interval: 60s
+      execute:
+        command: /usr/local/bin/env-reload acw
+        timeout: 180
+  - source-path: /etc/infisical-agent/templates/webgooh.tpl
+    destination-path: /opt/webgooh/.env
+    config:
+      polling-interval: 60s
+      execute:
+        command: /usr/local/bin/env-reload webgooh
+        timeout: 180
+  - source-path: /etc/infisical-agent/templates/portfolio.tpl
+    destination-path: /opt/portfolio/.env
+    config:
+      polling-interval: 60s
+      execute:
+        command: /usr/local/bin/env-reload portfolio
+        timeout: 180
+  - source-path: /etc/infisical-agent/templates/statbox.tpl
+    destination-path: /opt/statbox/.env
+    config:
+      polling-interval: 60s
+      execute:
+        command: /usr/local/bin/env-reload statbox
+        timeout: 180
+  - source-path: /etc/infisical-agent/templates/beszel.tpl
+    destination-path: /opt/beszel/.env
+    config:
+      polling-interval: 60s
+      execute:
+        command: /usr/local/bin/env-reload beszel
+        timeout: 180
+  - source-path: /etc/infisical-agent/templates/proxy.tpl
+    destination-path: /opt/proxy/proxy.env
+    config:
+      polling-interval: 60s
+      # proxy-caddy reads this file only at container creation. apply-env (from
+      # Jubstaaa/webgooh-proxy) is hash-guarded: on a real change it validates the
+      # current release with the new env in a throwaway container, recreates, smokes
+      # every hostname, and restores the last applied env on any failure. It waits
+      # for the deploy lock (up to 600 s), hence the long timeout.
+      execute:
+        command: /usr/local/bin/deploy-proxy apply-env
+        timeout: 900
+  - source-path: /etc/infisical-agent/templates/standup-mr.tpl
+    destination-path: /opt/standup-mr/.env
+    config:
+      polling-interval: 60s
+      execute:
+        command: /usr/local/bin/env-reload standup-mr
+        timeout: 180
+  - source-path: /etc/infisical-agent/templates/cronicle.tpl
+    destination-path: /opt/cronicle/.env
+    config:
+      polling-interval: 60s
+      # Secrets Cronicle reads as CRONICLE_* env overrides (secret_key, oauth
+      # client_secret, SMTP pass); compose passes the file via env_file.
+      execute:
+        command: /usr/local/bin/env-reload cronicle
+        timeout: 180
+  - source-path: /etc/infisical-agent/templates/glitchtip.tpl
+    destination-path: /opt/glitchtip/.env
+    config:
+      polling-interval: 60s
+      execute:
+        command: /usr/local/bin/env-reload glitchtip
+        timeout: 300
+  - source-path: /etc/infisical-agent/templates/cronicle-sync.tpl
+    destination-path: /etc/webgooh-stacks/cronicle-sync.env
+    config:
+      polling-interval: 60s
+      execute:
+        command: /usr/bin/chmod 600 /etc/webgooh-stacks/cronicle-sync.env
+        timeout: 30
