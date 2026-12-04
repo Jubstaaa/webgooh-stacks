@@ -11,6 +11,8 @@
 # passed the stack policy; it cannot run commands or change what the container mounts.
 # For an app with PRIVATE_IMAGE=true the caller sends a registry user and a
 # short-lived token (the workflow's GITHUB_TOKEN) on the first two lines of stdin.
+# An app with KIND=job is a scheduled job, not a service: it has no compose file,
+# and a release only pulls the image and records its tag for the job's runner.
 set -Eeuo pipefail
 
 OPT=${DEPLOY_APP_OPT:-/opt}
@@ -24,7 +26,7 @@ die() {
 [[ $# -eq 1 && $1 =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "the forced command takes one app name"
 app=$1
 dir=$OPT/$app
-[[ -f $dir/deploy.env && -f $dir/docker-compose.yml ]] || die "$app is not installed on this host"
+[[ -f $dir/deploy.env ]] || die "$app is not installed on this host"
 
 read -r -a words <<<"${SSH_ORIGINAL_COMMAND:-}"
 [[ ${words[0]:-} == release && ${#words[@]} -ge 2 && ${#words[@]} -le 4 ]] ||
@@ -51,15 +53,24 @@ fi
 exec </dev/null
 
 image=$(conf IMAGE)
+kind=$(conf KIND)
+[[ $kind == job || -f $dir/docker-compose.yml ]] || die "$app is not installed on this host"
 keep_images=$(conf KEEP_IMAGES)
 keep_images=${keep_images:-2}
 [[ $keep_images =~ ^[0-9]+$ ]] || die "KEEP_IMAGES in $dir/deploy.env must be a whole number"
 
-APP_DIR=$dir SERVICE=$(conf SERVICE) CONTAINER=$(conf CONTAINER) IMAGE=$image TAG=$tag DIGEST=$digest \
-    HEALTH_URL=$(conf HEALTH_URL) SQLITE_DBS=$(conf SQLITE_DBS) KEEP_SNAPSHOTS=$(conf KEEP_SNAPSHOTS) \
-    RESTORE_SNAPSHOT=$([[ -n $restore ]] && echo true || echo false) \
-    REGISTRY_USER=$registry_user REGISTRY_TOKEN=$registry_token \
-    bash "$LIB/release-app.sh"
+if [[ $kind == job ]]; then
+    [[ -z $restore ]] || die "a job has no snapshots to restore"
+    APP_DIR=$dir IMAGE=$image TAG=$tag DIGEST=$digest \
+        REGISTRY_USER=$registry_user REGISTRY_TOKEN=$registry_token \
+        bash "$LIB/release-job.sh"
+else
+    APP_DIR=$dir SERVICE=$(conf SERVICE) CONTAINER=$(conf CONTAINER) IMAGE=$image TAG=$tag DIGEST=$digest \
+        HEALTH_URL=$(conf HEALTH_URL) SQLITE_DBS=$(conf SQLITE_DBS) KEEP_SNAPSHOTS=$(conf KEEP_SNAPSHOTS) \
+        RESTORE_SNAPSHOT=$([[ -n $restore ]] && echo true || echo false) \
+        REGISTRY_USER=$registry_user REGISTRY_TOKEN=$registry_token \
+        bash "$LIB/release-app.sh"
+fi
 
 if ((keep_images > 0)); then
     bash "$LIB/prune-images.sh" "$dir" "$image" "$keep_images" ||

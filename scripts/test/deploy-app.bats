@@ -13,6 +13,7 @@ setup() {
 env | grep -E '^(APP_DIR|SERVICE|CONTAINER|IMAGE|TAG|DIGEST|HEALTH_URL|SQLITE_DBS|KEEP_SNAPSHOTS|RESTORE_SNAPSHOT|REGISTRY_USER|REGISTRY_TOKEN)=' | sort >"$BATS_TEST_TMPDIR/release.env"
 STUB
     echo 'echo "prune $*" >"$BATS_TEST_TMPDIR/prune.log"' >"$lib/prune-images.sh"
+    echo 'env | grep -E "^(APP_DIR|IMAGE|TAG|DIGEST|REGISTRY_USER)=" | sort >"$BATS_TEST_TMPDIR/job.env"' >"$lib/release-job.sh"
     export DEPLOY_APP_OPT="$opt" DEPLOY_APP_LIB="$lib" BATS_TEST_TMPDIR
     script="$BATS_TEST_DIRNAME/../deploy-app.sh"
     digest=sha256:$(printf 'a%.0s' {1..64})
@@ -97,5 +98,27 @@ passed() { grep -qxF "$1" "$BATS_TEST_TMPDIR/release.env"; }
 @test "a private image refuses a malformed registry user" {
     conf PRIVATE_IMAGE=true
     SSH_ORIGINAL_COMMAND="release abc123" run bash -c 'printf "a b\nt\n" | bash "$1" demo' _ "$script"
+    [ "$status" -eq 1 ]
+}
+
+@test "a job releases through release-job.sh and needs no compose file" {
+    rm "$opt/demo/docker-compose.yml"
+    conf KIND=job PRIVATE_IMAGE=false
+    call "release abc123"
+    [ "$status" -eq 0 ]
+    grep -qx TAG=abc123 "$BATS_TEST_TMPDIR/job.env"
+    [ ! -e "$BATS_TEST_TMPDIR/release.env" ]
+    grep -qx "prune $opt/demo ghcr.io/me/demo 2" "$BATS_TEST_TMPDIR/prune.log"
+}
+
+@test "a job refuses a snapshot restore" {
+    conf KIND=job PRIVATE_IMAGE=false
+    call "release abc123 - restore"
+    [ "$status" -eq 1 ]
+}
+
+@test "an app without a compose file is not installed" {
+    rm "$opt/demo/docker-compose.yml"
+    call "release abc123"
     [ "$status" -eq 1 ]
 }

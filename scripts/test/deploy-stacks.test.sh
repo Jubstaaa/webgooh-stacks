@@ -234,4 +234,15 @@ expect "installs a deploy.env change" 0 "$sha_a3"
 assert "replaces deploy.env" grep -qx KEEP_IMAGES=3 "$opt/delta/deploy.env"
 assert "a deploy.env change alone restarts nothing" test "$(up_count "delta a2")" = 1
 
+echo "--- jobs"
+mkdir -p "$opt/epsilon" "$repo/apps/epsilon"
+echo epsilon >>"$opt/stacks/allowed"
+printf 'KIND=job\nIMAGE=example\n' >"$repo/apps/epsilon/deploy.env"
+git -C "$repo" add -A
+git -C "$repo" commit -qm "epsilon job"
+sha_j1=$(git -C "$repo" rev-parse HEAD)
+expect "installs a job's deploy.env" 0 "$sha_j1"
+assert "the job's deploy.env is on the host" grep -qx KIND=job "$opt/epsilon/deploy.env"
+assert "a job gets no compose file" test ! -e "$opt/epsilon/docker-compose.yml"
+
 exit $((failures > 0))

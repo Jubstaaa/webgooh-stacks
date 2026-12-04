@@ -14,7 +14,8 @@
 # apps/<name>/deploy.env, the settings deploy-app reads, and brings the compose file
 # up on the image tag recorded in /opt/<name>/release.env; an app that was never
 # released only gets its files, its first release starts it. It never touches .env,
-# volumes, other files or names outside the list.
+# volumes, other files or names outside the list. An app with only deploy.env is a
+# scheduled job: only that file is installed.
 #
 # After the stacks it runs scripts/sync-cronicle.sh apply from that same commit against
 # the local Cronicle, with the key from a root-only env file rendered by
@@ -81,7 +82,8 @@ bring_up() {
     IMAGE_TAG=$(release_tag "$1") compose "$1" "$OPT/$1/docker-compose.yml" up -d --wait --wait-timeout "$WAIT_TIMEOUT" >&2
 }
 
-# Prints "stacks" or "apps", whichever directory defines <name> at the release.
+# Prints "stacks" or "apps", whichever directory defines <name> at the release, or
+# "jobs" for an app with a deploy.env and no compose file (a scheduled job).
 kind_of() {
     local kind
     for kind in stacks apps; do
@@ -90,6 +92,10 @@ kind_of() {
             return 0
         fi
     done
+    if at_release "apps/$1/deploy.env"; then
+        echo jobs
+        return 0
+    fi
     return 1
 }
 
@@ -118,8 +124,13 @@ deploy_stack() {
         log "skip $stack: no definition at $sha"
         return 0
     fi
-    git -C "$work" show "$sha:$kind/$stack/docker-compose.yml" >"$candidate"
     [[ -d $dir ]] || die "$dir does not exist; create the stack directory on the host first"
+    if [[ $kind == jobs ]]; then
+        install_deploy_env "$stack"
+        log "unchanged $stack (a job: deploy.env only)"
+        return 0
+    fi
+    git -C "$work" show "$sha:$kind/$stack/docker-compose.yml" >"$candidate"
     [[ $kind == stacks ]] || install_deploy_env "$stack"
     if cmp -s "$candidate" "$dir/docker-compose.yml"; then
         log "unchanged $stack"
