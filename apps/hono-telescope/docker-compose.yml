@@ -3,7 +3,7 @@ services:
         image: ghcr.io/jubstaaa/hono-telescope:${IMAGE_TAG:-latest}
         container_name: hono-telescope
         restart: unless-stopped
-        mem_limit: 256m
+        mem_limit: 128m
         healthcheck:
             test:
                 [
