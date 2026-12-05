@@ -4,8 +4,6 @@ services:
         container_name: webgooh
         restart: unless-stopped
         mem_limit: 256m
-        #
-        #
         healthcheck:
             test:
                 [
@@ -17,8 +15,6 @@ services:
             retries: 3
             start_period: 40s
             start_interval: 2s
-        #
-        #
         ports:
             - '127.0.0.1:3001:3000'
         environment:
@@ -34,5 +30,4 @@ services:
             S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
         volumes:
             - ${DATA_DIR:-/opt/webgooh/data}:/app/data
-            #
             - ${IMAGE_CACHE_DIR:-/opt/webgooh/cache/images}:/app/.next/cache/images

@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Exercises scripts/deploy-stacks.sh against a throwaway /opt tree and a local git
-# repository standing in for GitHub, with a fake docker on PATH. Covers input
-# validation, the main-only rule, the no-op adoption, install, validation failure,
-# rollback, untouched files, the allow-list, the deploy lock, apps (compose file and
-# deploy.env, brought up on their released tag) and the Cronicle sync step (against a stub sync committed to that repository). Touches nothing outside
-# its temp dir.
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -21,7 +15,6 @@ failures=0
 
 cat >"$bin/docker" <<'FAKE'
 #!/usr/bin/env bash
-# Fake docker: the compose file content decides what the subcommands do.
 set -Eeuo pipefail
 [[ $1 == compose ]] || exit 2
 file=""
@@ -47,7 +40,6 @@ git init -q -b main "$repo"
 git -C "$repo" config user.email test@example.invalid
 git -C "$repo" config user.name test
 
-# commit <stack> <first line of the compose file>; prints the commit sha
 commit() {
     mkdir -p "$repo/stacks/$1"
     printf '%s\n' "$2" >"$repo/stacks/$1/docker-compose.yml"
@@ -156,7 +148,6 @@ expect "refuses while another deploy holds the lock" 1 "$sha_beta"
 flock -u 8
 
 echo "--- Cronicle sync step"
-# commit_sync <version>: a stub sync that records how it was called; prints the sha
 commit_sync() {
     mkdir -p "$repo/scripts" "$repo/jobs/events"
     echo '{"title":"stub"}' >"$repo/jobs/events/stub.json"
@@ -206,7 +197,6 @@ assert "commit without jobs skips the sync" grep -q "cronicle sync skipped: no j
 assert "commit without jobs never runs the sync" test "$(sync_calls)" = 0
 
 echo "--- apps"
-# commit_app <first line of the compose file> <deploy.env line>; prints the sha
 commit_app() {
     mkdir -p "$repo/apps/delta"
     printf '%s\n' "$1" >"$repo/apps/delta/docker-compose.yml"

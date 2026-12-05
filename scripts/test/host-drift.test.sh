@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Runs jobs/scripts/host-drift.sh against a local repository and a fake root.
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)

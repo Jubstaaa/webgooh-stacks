@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Installed as /usr/local/bin/cronicle-host-drift and run by Cronicle through the
-# forced command of host_drift_key. Compares every file under host/ on main with the
-# same path on this host, and the scripts listed in scripts/installed-copies.txt with
-# their installed copies, and lists the files in the directories host/ manages that
-# main does not have. It prints names only, never contents, and exits 1 on any
-# difference so Cronicle reports a failure. Nothing is changed: a merged change to
-# host/ is installed by hand, as the README describes.
 set -Eeuo pipefail
 
 REPO_URL=${REPO_URL:-https://github.com/Jubstaaa/webgooh-stacks}

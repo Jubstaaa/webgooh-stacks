@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Runs on the host from deploy-app.sh after a healthy release:
-#   prune-images.sh <app-dir> <image> <keep>
-# Removes old tags of <image> only. The live tag and the rollback target recorded in
-# <app-dir>/release.env are always kept, plus the newest other tags up to <keep>.
-# Other apps share the host, so nothing outside this repository is touched, and
-# nothing is forced: Docker refuses to remove an image a container still uses.
 set -euo pipefail
 
 app_dir="$1"
@@ -37,7 +31,6 @@ remove() {
     fi
 }
 
-# Newest first, so the tags kept beyond the live and previous ones are the most recent.
 while IFS=$'\t' read -r _ tag id; do
     if [[ "$tag" == "<none>" ]]; then
         remove "$id"

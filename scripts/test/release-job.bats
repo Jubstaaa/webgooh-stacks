@@ -1,5 +1,4 @@
 #!/usr/bin/env bats
-# release-job.sh against a fake docker CLI.
 
 setup() {
     export PATH="$BATS_TEST_DIRNAME/fakes:$PATH"

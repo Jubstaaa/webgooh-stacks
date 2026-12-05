@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Releases the image of a scheduled job (KIND=job in deploy.env) on this host. Run by
-# deploy-app.sh; nothing is started here. The job's own runner (a Cronicle script
-# installed from jobs/scripts) runs the tag this records, with no registry login of
-# its own: the pull happens now, with the short-lived token of the deploy.
-#   APP_DIR IMAGE TAG                required
-#   DIGEST                           pull exactly this image and tag it as TAG
-#   REGISTRY_USER REGISTRY_TOKEN     private images
 set -euo pipefail
 
 : "${APP_DIR:?}" "${IMAGE:?}" "${TAG:?}"
@@ -18,7 +11,6 @@ fail() {
 
 [[ -z "$digest" || "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "image-digest must be sha256:<64 hex characters>, got '$digest'"
 
-# A throwaway Docker config, as for the apps: nothing is left logged in on the host.
 DOCKER_CONFIG=$(mktemp -d)
 export DOCKER_CONFIG
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
@@ -29,7 +21,6 @@ fi
 
 ref="$IMAGE:$TAG"
 [[ -z "$digest" ]] || ref="$IMAGE@$digest"
-# GHCR can take up to a minute after a push before it serves the new manifest.
 for attempt in 1 2 3 4 5 6; do
     docker pull "$ref" && break
     ((attempt < 6)) || fail "the registry never served $ref"

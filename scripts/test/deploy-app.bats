@@ -1,6 +1,4 @@
 #!/usr/bin/env bats
-# deploy-app.sh, the forced command of an app's deploy key: what it accepts and what
-# it hands to release-app.sh. The release itself is covered by release-app.bats.
 
 setup() {
     opt="$BATS_TEST_TMPDIR/opt"
@@ -8,7 +6,6 @@ setup() {
     mkdir -p "$opt/demo" "$lib"
     : >"$opt/demo/docker-compose.yml"
     conf PRIVATE_IMAGE=false
-    # Stand-ins that record what deploy-app passes on.
     cat >"$lib/release-app.sh" <<'STUB'
 env | grep -E '^(APP_DIR|SERVICE|CONTAINER|IMAGE|TAG|DIGEST|HEALTH_URL|SQLITE_DBS|KEEP_SNAPSHOTS|RESTORE_SNAPSHOT|REGISTRY_USER|REGISTRY_TOKEN)=' | sort >"$BATS_TEST_TMPDIR/release.env"
 STUB

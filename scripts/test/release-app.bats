@@ -1,5 +1,4 @@
 #!/usr/bin/env bats
-# release-app.sh and prune-images.sh, run against a fake docker CLI.
 
 load deploy-helper
 
@@ -20,7 +19,6 @@ deploy() {
     run_deploy TAG="$1"
 }
 
-# deploy_digest <tag> <digest>: the digest-pinned release.
 deploy_digest() {
     run_deploy TAG="$1" DIGEST="$2"
 }
@@ -37,7 +35,6 @@ release() {
     printf 'IMAGE_TAG=%s\nPREVIOUS_TAG=%s\nDEPLOYED_AT=x\n' "$1" "$2" >"$app_dir/release.env"
 }
 
-# Rows as `docker image ls --format` prints them: created, tag, id.
 images() {
     FAKE_IMAGES=$(printf '%s\\n' "$@")
     export FAKE_IMAGES

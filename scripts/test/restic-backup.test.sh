@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Runs jobs/scripts/restic-backup.sh and restic-restore-test.sh against fake restic and
-# sqlite3 CLIs and a fake /opt.
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -10,9 +8,6 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
 
-# The fake restic records each call. `backup` copies the paths it was given into a
-# store, `ls latest` lists the store (minus the paths matching FAKE_DROP), and `restore`
-# copies the store under --target.
 cat >"$work/restic" <<'FAKE'
 #!/usr/bin/env bash
 echo "restic $*" >>"$FAKE_LOG"

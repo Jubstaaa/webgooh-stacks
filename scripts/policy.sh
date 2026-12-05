@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Stack policy on the resolved compose model of one stack.
-#   policy.sh <stack-dir> <resolved-config.json> <exceptions-file>
-# The exceptions file lists "<rule> <stack>/<service>" lines; rules are docker-sock
-# and network-host.
 set -Eeuo pipefail
 
 stack_dir=$1
@@ -23,9 +19,6 @@ list() { jq -r "$1" "$config"; }
 for service in $(list '.services | keys[]'); do
     svc=".services[\"$service\"]"
 
-    # A digest pins third-party images; Renovate (docker:pinDigests) raises them as PRs.
-    # Our own app images are tagged with the 40-hex commit SHA CI pushed, which deploy-app
-    # verifies against the registry, so that tag counts as a pin.
     image=$(list "$svc.image // \"\"")
     name=${image%%@*}
     tag=${name##*/}

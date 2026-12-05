@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Runs scripts/sync-cronicle.sh against a fake curl that stands in for the Cronicle
-# API: planning writes nothing, apply creates and updates, nothing is deleted, the
-# API key never reaches the arguments or the output.
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -56,7 +53,7 @@ assert "plan writes nothing" test ! -s "$work/writes.log"
 run apply
 assert "apply creates every event" test "$(grep -c '^create_event ' "$work/writes.log")" = "$events"
 assert "apply resolves categories to ids" grep -q '"category":"c-server"' "$work/writes.log"
-assert "apply inlines script_file as script" grep -q 'restrict,command' "$work/writes.log"
+assert "apply inlines script_file as script" grep -q '"script":"#!/bin/sh' "$work/writes.log"
 assert "apply substitutes the notify address" grep -q 'ops@example.invalid' "$work/writes.log"
 assert "glitchtip backup is created enabled" grep -q '"enabled":1.*"title":"glitchtip backup"' "$work/writes.log"
 assert "apply leaves no script_file or placeholder" test "$(grep -c 'script_file\|NOTIFY_EMAIL' "$work/writes.log")" = 0
