@@ -8,14 +8,6 @@ services:
         extra_hosts:
             - host.docker.internal:host-gateway
         mem_limit: 256m
-        # Cronicle answers 200 on its API even when the payload reports a
-        # failure, so the probe checks the envelope: code 0 is its success
-        # value. curl ships in the image (Alpine), and the manager listens on
-        # the container loopback, so plain localhost resolves here.
-        #
-        # Reports only. Docker does not restart an unhealthy container and
-        # Beszel cannot alert per container, so this fills the Health column
-        # (previously "None") and nothing more.
         healthcheck:
             test:
                 [
@@ -26,36 +18,15 @@ services:
             timeout: 5s
             retries: 3
             start_period: 30s
-        # Secrets (secret_key, oauth client_secret, SMTP pass) as CRONICLE_*
-        # overrides. Rendered by infisical-agent from Infisical droplet-deploy
-        # prod /cronicle; change them there, never in this file or config.json.
         env_file:
             - .env
         environment:
             - TZ=Europe/Istanbul
             - CRONICLE_base_app_url=https://cron.webgooh.tech
-            # Cronicle has no SSO and no header auth, so its own login cannot be
-            # removed the way Dozzle's was. Cloudflare Access already guards this
-            # hostname with an email one-time-pin, which makes a 30-day Cronicle
-            # session the only thing forcing a second password every month for no
-            # added protection. Stretched to a year: the real gate is still Access,
-            # and the session cookie is worthless to anyone who cannot get past it.
             - CRONICLE_User__session_expire_days=365
-            # Where Cronicle asks who a request belongs to, which also switches the
-            # web UI to resolving the session against that endpoint on load instead
-            # of drawing a login form (Cronicle derives that flag from this value).
-            # The password form stays reachable at /#Login as a way back in.
-            #
-            # Deliberately a public URL rather than something on the docker bridge:
-            # Cronicle gives the browser this same address to visit on logout, so an
-            # internal one sent the logout button to a host no browser can resolve.
             - CRONICLE_User__external_user_api=https://webgooh.tech/_cronicle-identity
         ports:
             - "127.0.0.1:3012:3012"
         volumes:
             - ./data:/opt/cronicle/data
-            # Mounting conf keeps config.json across container recreation.
-            # pixl-server applies CRONICLE_a__b env overrides on top of it at
-            # every start (verified on v1.15.4), which is how the secrets above
-            # reach mail_options.auth.pass and friends without living in the file.
             - ./conf:/opt/cronicle/conf
