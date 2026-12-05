@@ -1,18 +1,4 @@
 #!/usr/bin/env bash
-# Forced command behind every app's deploy key. Lives on the host as
-# /usr/local/bin/deploy-app and is bound to one app per key in authorized_keys:
-#   restrict,command="/usr/local/bin/deploy-app <app>" ssh-ed25519 <key> gh-actions-<repo>-deploy
-# The key decides the app; the caller only chooses which image to release. The one
-# accepted input (SSH_ORIGINAL_COMMAND) is
-#   release <tag> [<sha256:digest>|-] [restore]
-# Everything else comes from the host: /opt/<app>/docker-compose.yml and
-# /opt/<app>/deploy.env, which deploy-stacks installs from apps/<app>/ on main. So a
-# stolen key can only start an image that CI pushed, under a compose file that
-# passed the stack policy; it cannot run commands or change what the container mounts.
-# For an app with PRIVATE_IMAGE=true the caller sends a registry user and a
-# short-lived token (the workflow's GITHUB_TOKEN) on the first two lines of stdin.
-# An app with KIND=job is a scheduled job, not a service: it has no compose file,
-# and a release only pulls the image and records its tag for the job's runner.
 set -Eeuo pipefail
 
 OPT=${DEPLOY_APP_OPT:-/opt}
@@ -39,8 +25,6 @@ restore=${words[3]:-}
 [[ -z $restore || $restore == restore ]] || die "the last word can only be 'restore'"
 [[ $digest == - ]] && digest=""
 
-# deploy.env holds plain KEY=value lines. Only known keys are read, and it is never
-# sourced, so it cannot run code even if it were tampered with.
 conf() { sed -n "s/^$1=//p" "$dir/deploy.env" | tail -n 1; }
 
 registry_user=""

@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Installed as /usr/local/bin/cronicle-restic-restore-test and run monthly by Cronicle
-# through the forced command of restic_restore_test_key. A backup is only as good as a
-# restore: this checks the repository, reads back a tenth of its data, restores the
-# latest snapshot's databases and irreplaceable files into a scratch directory and
-# verifies them. It writes nothing outside that directory.
 set -Eeuo pipefail
 
 export RESTIC_REPOSITORY=${RESTIC_REPOSITORY:-rclone:spaces:webgooh-backups/restic}

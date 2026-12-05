@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Feeds scripts/policy.sh resolved-model fixtures: one good service and one
-# violation per rule. Needs only jq and git.
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)

@@ -4,7 +4,6 @@ services:
         container_name: acw
         restart: unless-stopped
         mem_limit: 768m
-        #
         healthcheck:
             test:
                 [

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Runs jobs/scripts/image-prune.sh against a fake docker CLI.
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)

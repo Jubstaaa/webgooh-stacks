@@ -1,6 +1,4 @@
 #!/usr/bin/env bats
-# release-app.sh's SQLite snapshots: taken before every release, restored on an
-# automatic rollback and, when asked, on a manual one. Real sqlite3, fake docker.
 
 load deploy-helper
 
@@ -17,7 +15,6 @@ setup() {
     make_db "$db" v1
 }
 
-# deploy <tag> [dbs] [keep] [restore]
 deploy() {
     run_deploy TAG="$1" SQLITE_DBS="${2-$db}" KEEP_SNAPSHOTS="${3:-5}" RESTORE_SNAPSHOT="${4:-false}"
 }
@@ -31,7 +28,6 @@ value() {
     sqlite3 -readonly "$1" 'select v from t'
 }
 
-# The release under test rewrites the database when it starts, like a migration.
 migrating_release() {
     export FAKE_ON_UP="[ \"\$IMAGE_TAG\" = $1 ] && sqlite3 '$db' \"update t set v = 'migrated'\"; echo \"up \$IMAGE_TAG sees \$(sqlite3 -readonly '$db' 'select v from t')\" >>'$FAKE_LOG'"
 }
@@ -244,9 +240,6 @@ $other"
     [ "$status" -eq 0 ]
     [ "$(ls -A "$snaps")" = "$(basename "$(only_snapshot 'main-old-*.sqlite')")" ]
 }
-
-# A compromised container can write to its data directory, so it can plant symlinks
-# there; none of them may make the deploy write or read through them.
 
 @test "a database that is a symlink is refused" {
     mv "$db" "$app_dir/data/real.db"

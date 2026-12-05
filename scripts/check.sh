@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Gate for the stacks and apps: resolve every compose file with dummy values, then
-# enforce the stack policy on the resolved model. CI runs it on every pull request and the deploy
-# workflow runs it again before shipping.
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 
@@ -10,7 +7,6 @@ trap 'rm -rf "$work"' EXIT
 
 for dir in stacks/*/ apps/*/; do
     stack=$(basename "$dir")
-    # A scheduled job (apps/<name>/deploy.env only) has no compose file to check.
     [[ -f $dir/docker-compose.yml ]] || continue
     echo "::group::$stack"
     mkdir -p "$work/$stack"

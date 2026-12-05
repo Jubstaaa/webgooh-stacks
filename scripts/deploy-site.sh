@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# Forced command behind every static site's deploy key. Lives on the host as
-# /usr/local/bin/deploy-site and is bound to one site per key in authorized_keys:
-#   restrict,command="/usr/local/bin/deploy-site <site>" ssh-ed25519 <key> gh-actions-<repo>-deploy
-# Accepted input (SSH_ORIGINAL_COMMAND):
-#   prepare <release>          prints the live release's name (for --link-dest=/<name>)
-#   rsync --server ...         an upload, confined by rrsync to the site's release directory
-#   activate <release> <keep>  switches the site to that release
-#   rollback                   switches back to the previous release
-# Files are served as they are by Caddy, so the key can change the site's content
-# and nothing else on the host. rrsync runs with -munge, so an uploaded symlink is
-# stored inert and can neither be followed by the release script nor serve a file
-# from outside the site; the release record lives outside the upload directory.
 set -Eeuo pipefail
 
 ROOT=${DEPLOY_SITE_ROOT:-/opt/proxy/sites}

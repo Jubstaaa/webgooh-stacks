@@ -1,26 +1,4 @@
 #!/usr/bin/env bash
-# Forced command behind the webgooh-stacks deploy key. Lives on the host as
-# /usr/local/bin/deploy-stacks and is bound to that key in authorized_keys:
-#   restrict,command="/usr/local/bin/deploy-stacks" ssh-ed25519 <key> ...
-# sshd runs it with no arguments and puts what the caller typed in
-# SSH_ORIGINAL_COMMAND; the only accepted input is a 40-hex commit sha.
-#
-# The script fetches that commit from the fixed repository URL itself and requires
-# it to be on main. For every name in the host allow-list (STACKS/allowed) whose
-# compose file (stacks/<name>/ or apps/<name>/) differs from
-# /opt/<name>/docker-compose.yml it validates the new file, installs it, runs
-# `docker compose up -d --wait` and checks that no service is down. A failure
-# restores that name's previous compose file and exits 1. For an app it also installs
-# apps/<name>/deploy.env, the settings deploy-app reads, and brings the compose file
-# up on the image tag recorded in /opt/<name>/release.env; an app that was never
-# released only gets its files, its first release starts it. It never touches .env,
-# volumes, other files or names outside the list. An app with only deploy.env is a
-# scheduled job: only that file is installed.
-#
-# After the stacks it runs scripts/sync-cronicle.sh apply from that same commit against
-# the local Cronicle, with the key from a root-only env file rendered by
-# infisical-agent. Mode, URL and arguments are fixed here; without a key the step is
-# skipped. A failed sync is logged and exits 1, the stacks stay deployed.
 set -Eeuo pipefail
 umask 022
 
@@ -43,9 +21,6 @@ work=""
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$LOG" >&2; }
 die() { log "FAILED ${sha:-input}: $*"; exit 1; }
 
-# An app's compose file requires IMAGE_TAG and has no fallback, so every call gets the
-# released tag. Before an app's first release there is none: the placeholder only lets
-# `config` and `ps` resolve the file, and deploy_stack never starts an app without one.
 UNRELEASED_TAG=0000000000000000000000000000000000000000
 
 compose() {
@@ -65,7 +40,6 @@ fetch_release() {
     work=$(mktemp -d)
     git init -q "$work"
     export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
-    # GitHub resets the droplet's connection now and then; a fetch is safe to repeat.
     local attempt
     for attempt in 1 2 3; do
         git -C "$work" fetch -q --no-tags "$REPO_URL" main:refs/heads/main && break
@@ -79,7 +53,6 @@ stack_is_healthy() {
     [[ -z $(compose "$1" "$OPT/$1/docker-compose.yml" ps --status exited --status restarting --status dead -q) ]]
 }
 
-# The image tag an app runs, from the release deploy-app recorded; empty for a stack.
 release_tag() {
     [[ ! -f $OPT/$1/release.env ]] || sed -n 's/^IMAGE_TAG=//p' "$OPT/$1/release.env"
 }
@@ -88,8 +61,6 @@ bring_up() {
     compose "$1" "$OPT/$1/docker-compose.yml" up -d --wait --wait-timeout "$WAIT_TIMEOUT" >&2
 }
 
-# Prints "stacks" or "apps", whichever directory defines <name> at the release, or
-# "jobs" for an app with a deploy.env and no compose file (a scheduled job).
 kind_of() {
     local kind
     for kind in stacks apps; do

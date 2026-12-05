@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# Sync the Cronicle events in jobs/events to a Cronicle server through its API.
-#   sync-cronicle.sh plan    report what would be created or updated, and drift; writes nothing
-#   sync-cronicle.sh apply   create missing events, update drifted ones
-# Events are matched by title. Events that exist in Cronicle but not in the repo are
-# only reported, never deleted. Categories must already exist and are referenced by
-# title. An event whose title changed lists the old title in "replaces": when only the
-# old one exists it is updated in place under the new title (same id, same history),
-# when both exist the sync refuses to act. params.script_file is inlined as params.script; ${NOTIFY_EMAIL} in a value
-# is replaced from the environment.
-# Environment: CRONICLE_API_KEY (needs create_events and edit_events), NOTIFY_EMAIL,
-# CRONICLE_URL (default https://cron.webgooh.tech). The key goes into a 0600 header
-# file, never into the arguments, the output or the log.
 set -Eeuo pipefail
 
 mode=${1:-plan}

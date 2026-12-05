@@ -1,5 +1,3 @@
-# Scripts installed on the host by hand from this repository: <repository path> <host path>.
-# A pair ending in / compares every file of the directory. host-drift.sh reads this list.
 scripts/deploy-stacks.sh /usr/local/bin/deploy-stacks
 scripts/deploy-app.sh /usr/local/bin/deploy-app
 scripts/deploy-site.sh /usr/local/bin/deploy-site

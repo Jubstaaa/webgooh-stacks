@@ -1,5 +1,4 @@
 #!/usr/bin/env bats
-# deploy-site.sh, the forced command of a static site's deploy key.
 
 setup() {
     root="$BATS_TEST_TMPDIR/sites"
@@ -50,7 +49,6 @@ call() {
 @test "a real rrsync upload stays inside the site and hard-links unchanged files" {
     [ -x /usr/bin/rrsync ] || skip "rrsync is not installed"
     export DEPLOY_SITE_RRSYNC=/usr/bin/rrsync
-    # Stands in for sshd: the remote command becomes SSH_ORIGINAL_COMMAND of the forced command.
     fakessh="$BATS_TEST_TMPDIR/ssh"
     printf '#!/usr/bin/env bash\nwhile [[ $1 == -* ]]; do shift; done; shift\nSSH_ORIGINAL_COMMAND="$*" exec bash %q site\n' "$script" >"$fakessh"
     chmod +x "$fakessh"
@@ -70,7 +68,6 @@ call() {
     run rsync -e "$fakessh" -r "$src/" "host:../../escape/"
     [ "$status" -ne 0 ]
     [ ! -e "$root/escape" ]
-    # An uploaded symlink is stored munged, so it points nowhere on the host.
     ln -s /etc/passwd "$src/leak"
     "$fakessh" host prepare r3 >/dev/null
     rsync -e "$fakessh" -rlpgoD "$src/" "host:r3/"

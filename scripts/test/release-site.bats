@@ -1,5 +1,4 @@
 #!/usr/bin/env bats
-# release-site.sh against a temporary sites root.
 
 setup() {
     root="$BATS_TEST_TMPDIR/sites"

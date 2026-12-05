@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Snapshot and restore of SQLite databases, sourced by release-app.sh so the two
-# share one shell: a rollback restores the snapshot this very run took.
-# Reads APP_DIR, SQLITE_DBS, KEEP_SNAPSHOTS, RESTORE_SNAPSHOT, SERVICE and TAG.
 
 app_dir="${APP_DIR%/}"
 snapshot_dir="$app_dir/snapshots"
@@ -16,10 +13,6 @@ fail() {
     exit 1
 }
 
-# The app's container can write to the directory that holds its database, so a
-# compromised container can plant symlinks there. Every file operation in that
-# directory therefore runs as the database's owner (never as root, unless the
-# database is root's), and the database and its companions must not be symlinks.
 as_owner_of() {
     local file="$1" uid gid
     shift
@@ -58,14 +51,12 @@ check_snapshot_inputs() {
     local db name other
     declare -A names=()
     for db in "${dbs[@]}"; do
-        # The path ends up inside a quoted sqlite3 dot-command, so only plain characters pass.
         [[ "$db" =~ ^/[A-Za-z0-9._/-]+$ && "$db" != *..* && "$db" == "$app_dir"/* ]] ||
             fail "sqlite-snapshot path '$db' must be an absolute path inside $app_dir"
         no_symlinks "$db" || exit 1
         [[ -f "$db" ]] || fail "sqlite-snapshot database $db does not exist"
         name=$(db_name "$db")
         for other in "${!names[@]}"; do
-            # Snapshots of all databases share one directory and are matched by name prefix.
             [[ "$name" == "$other" || "$name" == "$other"-* || "$other" == "$name"-* ]] &&
                 fail "sqlite-snapshot databases '$db' and '${names[$other]}' would share snapshot names"
         done
@@ -73,8 +64,6 @@ check_snapshot_inputs() {
     done
 }
 
-# Prints the snapshots of <db> taken while a tag matching <tag-glob> was running,
-# newest first by the UTC stamp at the end of the name.
 snapshots_of() {
     [[ -d "$snapshot_dir" ]] || return 0
     find "$snapshot_dir" -maxdepth 1 -type f -name "$(db_name "$1")-$2-$stamp_glob.sqlite" |
@@ -83,7 +72,6 @@ snapshots_of() {
 
 integrity_ok() {
     local result
-    # immutable: a read-only open of a WAL database would leave empty -wal/-shm files behind.
     result=$(sqlite3 "file:$1?immutable=1" 'pragma integrity_check' 2>&1) || true
     [[ "$result" == ok ]] && return 0
     echo "::error::integrity check of $1: ${result:0:500}"
@@ -94,7 +82,6 @@ snapshot() {
     local db="$1" tag="$2" stamp="$3" snap work
     snap="$snapshot_dir/$(db_name "$db")-$tag-$stamp.sqlite"
     no_symlinks "$db" || fail "could not snapshot $db; the release did not start"
-    # sqlite3 runs as the database's owner and writes into a private directory of ours.
     work=$(mktemp -d "$snapshot_dir/.partial.XXXXXX") || fail "could not create a snapshot work directory"
     if ! { chown "$(stat -c '%u:%g' -- "$db")" "$work" &&
         as_owner_of "$db" sqlite3 "$db" ".timeout 30000" ".backup '$work/snapshot'"; }; then
@@ -113,7 +100,6 @@ snapshot() {
     taken["$db"]="$snap"
 }
 
-# Retention never fails a release: a snapshot that cannot be removed is a warning.
 prune_snapshots() {
     local list snap
     list=$(snapshots_of "$1" '*') || { echo "::warning::could not list the snapshots of $1"; return 0; }
@@ -127,11 +113,6 @@ prune_snapshots() {
     done < <(tail -n +$((keep_snapshots + 1)) <<<"$list")
 }
 
-# Restoring is all or nothing across the databases, and every step checks its own
-# status: callers run these inside `if`, where `set -e` is off.
-
-# Copies <snapshot> next to <db> as a temporary file, ready to be renamed into place,
-# and names it in $prepared (not on stdout, which carries the ::error:: annotations).
 prepare_restore() {
     local db="$1" snap="$2" mode temp
     no_symlinks "$db" || return 1
@@ -146,8 +127,6 @@ prepare_restore() {
     prepared="$temp"
 }
 
-# Renames the prepared copy over <db>, keeping the replaced database and its journal
-# files as <db>.failed-<stamp>; the journal files must not be replayed onto the copy.
 swap_in() {
     local db="$1" temp="$2" stamp="$3" suffix
     as_owner_of "$db" ln -- "$db" "$db.failed-$stamp" || { echo "::error::could not keep $db aside"; return 1; }
@@ -161,7 +140,6 @@ swap_in() {
     echo "restored $db (the replaced database is $db.failed-$stamp)"
 }
 
-# Puts back what swap_in set aside, for a restore that failed partway.
 swap_back() {
     local db="$1" stamp="$2" suffix
     [[ -e "$db.failed-$stamp" ]] || return 0
@@ -173,8 +151,6 @@ swap_back() {
     as_owner_of "$db" mv -f -- "$db.failed-$stamp" "$db" || return 1
 }
 
-# restore_all <db>=<snapshot>...: copies every snapshot first, then stops the service
-# and swaps them all in. On failure nothing stays changed, or it says loudly what did.
 restore_all() {
     local stamp pair db i prepared
     local -a pending=() swapped=()

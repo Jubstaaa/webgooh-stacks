@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Runs scripts/sync-cronicle.sh against a fake curl that stands in for the Cronicle
-# API: planning writes nothing, apply creates and updates, nothing is deleted, the
-# API key never reaches the arguments or the output.
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
