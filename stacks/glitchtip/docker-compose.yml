@@ -48,6 +48,7 @@ services:
         env_file: .env
         environment:
             SERVER_ROLE: all_in_one
+            ALLOWED_HOSTS: errors.webgooh.tech,127.0.0.1
             VALKEY_URL: ''
             GLITCHTIP_RETENTION_DAYS: '30'
             ENABLE_ADMIN: 'False'
