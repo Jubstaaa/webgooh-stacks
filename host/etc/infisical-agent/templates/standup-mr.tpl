@@ -8,4 +8,6 @@
 {{- range . }}{{ if eq .Key "GITLAB_CLIENT_ID" }}GITLAB_CLIENT_ID={{ .Value }}{{ "\n" }}{{ end }}{{ end -}}
 {{- range . }}{{ if eq .Key "GITLAB_CLIENT_SECRET" }}GITLAB_CLIENT_SECRET={{ .Value }}{{ "\n" }}{{ end }}{{ end -}}
 {{- range . }}{{ if eq .Key "BLOCKED_ADDRESSES" }}BLOCKED_ADDRESSES={{ .Value }}{{ "\n" }}{{ end }}{{ end -}}
+{{- range . }}{{ if eq .Key "BETTER_AUTH_SECRET" }}BETTER_AUTH_SECRET={{ .Value }}{{ "\n" }}{{ end }}{{ end -}}
+{{- range . }}{{ if eq .Key "GLITCHTIP_DSN" }}GLITCHTIP_DSN={{ .Value }}{{ "\n" }}{{ end }}{{ end -}}
 {{- end -}}
