@@ -69,7 +69,7 @@ Outbound SMTP is closed on the droplet, so invitations show up as links in the U
 
 ## Deployment
 
-Compose changes ship through this repository (see the root README). Helper files such as `backup.sh` are not deployed; they are host-side copies.
+Compose changes ship through this repository (see the [root README](../../README.md#deployment)). Helper files such as `backup.sh` are not deployed; they are host-side copies.
 
 ### Backup and restore
 
@@ -83,7 +83,7 @@ Least-privilege option: do not reuse the root key of `droplet backup`. Create a 
 restrict,command="/opt/glitchtip/backup.sh" ssh-ed25519 <public key> cronicle-glitchtip-backup
 ```
 
-The one-time steps are in the root README (Cronicle jobs).
+The one-time steps are in [jobs/README.md](../../jobs/README.md).
 
 Restore:
 
@@ -96,7 +96,7 @@ docker exec glitchtip-postgres pg_restore -U glitchtip -d glitchtip --no-owner /
 docker compose up -d --wait
 ```
 
-An older dump comes from the off-host archive with `rclone copy spaces-crypt:encrypted/droplet/YYYY/MM/<archive>` (see the acw `RUNBOOK.md`, "Restore from the nightly backup").
+An older dump comes from the off-host archive with `rclone copy spaces-crypt:encrypted/droplet/YYYY/MM/<archive>` (the archive the `droplet backup` job writes, see [jobs/README.md](../../jobs/README.md)).
 
 ### Upgrade
 
