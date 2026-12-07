@@ -4,6 +4,18 @@ Compose definitions of everything that runs on one shared server under `/opt/<na
 
 ## Features
 
+- **Policy gate.** Every stack is resolved with `docker compose config` and checked: published ports bound to `127.0.0.1`, no `privileged`, no `network_mode: host` and no `docker.sock` mount unless listed in `scripts/policy-exceptions.txt`, images pinned by an explicit tag (never `latest`), `restart` and `mem_limit` set, no `.env`, `.pem` or `.key` committed. Gitleaks scans the full history.
+- **The key carries no payload.** The deploy key can run one script. The only input it accepts is a 40-hex commit sha. The host fetches that commit from the fixed repository URL itself and requires it to be on `main`, so a stolen key cannot ship arbitrary compose files.
+- **App and site keys carry no commands.** Each app's deploy key is bound to `deploy-app <app>` and accepts only `release <tag> [<digest>|-] [restore]`; the compose file and every other setting come from `apps/<app>/` on the host, which passed the same policy as the stacks. Each static site's key is bound to `deploy-site <site>`: an upload confined by `rrsync -munge` to that site's release directory (uploaded symlinks are stored inert), then `activate` or `rollback`; the release record is kept outside that directory. A leaked app or site key can ship an image CI built or change a site's files, never run a shell on the host.
+- **Narrow scope.** Only stacks named in the host allow-list are touched, and only their `docker-compose.yml`. `.env` (rendered by `infisical-agent`), data volumes, other files and other stacks are never modified.
+- **Adoption without churn.** A stack whose compose file is byte-identical to the installed one is skipped, so adopting a hand-installed stack is a no-op.
+- **Automatic rollback.** A new file is validated on the host, installed, brought up with `up -d --wait` and checked for stopped services. Any failure restores that stack's previous compose file and fails the run.
+- **Cronicle jobs from the same commit.** After the stacks, the host runs `scripts/sync-cronicle.sh apply` from the deployed commit against the local Cronicle, so `jobs/` is the source of truth for Cronicle events. Nothing from the runner chooses its mode or arguments, and Cronicle's API is never exposed through Cloudflare Access.
+- **Serialised and logged.** A host lock prevents parallel deploys; every deploy, skip, rollback and refusal is one line in `/opt/stacks/deploy.log`.
+- **Least privilege in CI.** The workflow runs only on pushes to `main` and on manual dispatch by the repository owner, in an environment restricted to `main`.
+
+## Architecture
+
 ```mermaid
 flowchart LR
     PR[Pull request] --> CI[CI gate<br/>compose config, policy, gitleaks]
@@ -15,15 +27,7 @@ flowchart LR
     S -->|failure| B[Previous compose restored]
 ```
 
-- **Policy gate.** Every stack is resolved with `docker compose config` and checked: published ports bound to `127.0.0.1`, no `privileged`, no `network_mode: host` and no `docker.sock` mount unless listed in `scripts/policy-exceptions.txt`, images pinned by an explicit tag (never `latest`), `restart` and `mem_limit` set, no `.env`, `.pem` or `.key` committed. Gitleaks scans the full history.
-- **The key carries no payload.** The deploy key can run one script. The only input it accepts is a 40-hex commit sha. The host fetches that commit from the fixed repository URL itself and requires it to be on `main`, so a stolen key cannot ship arbitrary compose files.
-- **App and site keys carry no commands.** Each app's deploy key is bound to `deploy-app <app>` and accepts only `release <tag> [<digest>|-] [restore]`; the compose file and every other setting come from `apps/<app>/` on the host, which passed the same policy as the stacks. Each static site's key is bound to `deploy-site <site>`: an upload confined by `rrsync -munge` to that site's release directory (uploaded symlinks are stored inert), then `activate` or `rollback`; the release record is kept outside that directory. A leaked app or site key can ship an image CI built or change a site's files, never run a shell on the host.
-- **Narrow scope.** Only stacks named in the host allow-list are touched, and only their `docker-compose.yml`. `.env` (rendered by `infisical-agent`), data volumes, other files and other stacks are never modified.
-- **Adoption without churn.** A stack whose compose file is byte-identical to the installed one is skipped, so adopting a hand-installed stack is a no-op.
-- **Automatic rollback.** A new file is validated on the host, installed, brought up with `up -d --wait` and checked for stopped services. Any failure restores that stack's previous compose file and fails the run.
-- **Cronicle jobs from the same commit.** After the stacks, the host runs `scripts/sync-cronicle.sh apply` from the deployed commit against the local Cronicle, so `jobs/` is the source of truth for Cronicle events. Nothing from the runner chooses its mode or arguments, and Cronicle's API is never exposed through Cloudflare Access.
-- **Serialised and logged.** A host lock prevents parallel deploys; every deploy, skip, rollback and refusal is one line in `/opt/stacks/deploy.log`.
-- **Least privilege in CI.** The workflow runs only on pushes to `main` and on manual dispatch by the repository owner, in an environment restricted to `main`.
+`stacks/` holds third-party stacks and `apps/` the compose files and deploy settings of our own apps; each installs to `/opt/<name>` on the host. Three forced commands on the host are the only way in: `deploy-stacks` (this repository's key, a commit sha only), `deploy-app <app>` and `deploy-site <site>` (each app's and site's key, a release only). `jobs/` defines the Cronicle events, synced from the same commit, and `host/` mirrors the host's own configuration, checked daily for drift.
 
 ## Usage
 
@@ -139,20 +143,6 @@ bats scripts/test                      # deploy-app, deploy-site and the release
 shellcheck -x scripts/*.sh scripts/lib/release-app.sh scripts/lib/prune-images.sh scripts/lib/release-site.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh
 ```
 
-| Path | Purpose |
-| --- | --- |
-| `stacks/<name>/` | One stack: compose file, `.env.example`, optional helpers. |
-| `apps/<name>/` | One app: compose file, `.env.example` and `deploy.env`. |
-| `scripts/check.sh` | The gate. Same script in CI and before each deploy. |
-| `scripts/policy.sh` | The stack policy on the resolved compose model. |
-| `scripts/policy-exceptions.txt` | Reviewed exceptions, `<rule> <stack>/<service>`. |
-| `scripts/deploy-stacks.sh` | Host-side forced command of this repository's deploy key. |
-| `scripts/deploy-app.sh`, `scripts/deploy-site.sh` | Host-side forced commands of the apps' and static sites' deploy keys. |
-| `scripts/lib/` | What those two run on the host: the health-gated release with rollback and SQLite snapshots, image pruning, the atomic site switch. |
-| `scripts/sync-cronicle.sh` | Sync of `jobs/events` to the Cronicle API. |
-| `jobs/` | Cronicle event definitions, scripts and categories. |
-| `scripts/test/` | Tests for the policy, the host scripts and the sync. |
-
 ## Deployment
 
 Merges to `main` deploy through the forced command. The run fails if a stack did not come up healthy and was rolled back.
@@ -184,7 +174,7 @@ echo "$(date -u +%FT%TZ) MANUAL <stack> restored previous compose" >> /opt/stack
 
 Then fix `main` through a pull request. The next deploy overwrites the file with the one from `main`.
 
-## Host layout
+### Host layout
 
 ```
 /usr/local/bin/deploy-stacks   copy of scripts/deploy-stacks.sh, root 0755, installed by hand
@@ -208,7 +198,7 @@ Then fix `main` through a pull request. The next deploy overwrites the file with
 
 Compose runs with `--project-directory /opt/<stack> -p <stack>`, so project and volume names are the ones a hand-run `docker compose` in that directory produces. Adopting a running stack therefore keeps its volumes.
 
-### Host installation
+#### Host installation
 
 As root on the host, once. The host needs `git`, `flock`, `docker compose`, `jq`, `curl` and bash 4 or later.
 
@@ -237,7 +227,7 @@ Set the repository variable `STACKS_DEPLOY` to `true` last, once the script, the
 
 The host scripts are copies installed by hand, deliberately not by the deploy: a release that could replace its own forced command would turn the deploy key into root on the host. After a pull request changes `scripts/deploy-*.sh` or `scripts/lib/`, reinstall them from `main` and check with `cmp`. `deploy-site` needs `rrsync`, which ships with rsync 3.2.4 and later.
 
-### Host configuration
+#### Host configuration
 
 `host/` holds the host's own configuration at its path on the host: `host/etc/ssh/sshd_config.d/99-hardening.conf` is `/etc/ssh/sshd_config.d/99-hardening.conf`. It covers the infisical-agent config, templates and unit, `env-reload`, Cronicle's compose file, `config.json` and mail templates, sshd, fail2ban, ufw, Docker's `daemon.json`, and `authorized_keys`. No file holds a secret: templates name Infisical keys, and `authorized_keys` holds public keys. The two addresses Cronicle mails from and logs in to SMTP with live in Infisical (`CRONICLE_email_from`, `CRONICLE_mail_options__auth__user`), because this repository is public. Not covered: `rclone.conf` (crypt passwords), Cronicle's `setup.json` (first start only) and its data.
 
@@ -249,7 +239,7 @@ install -m 0644 host/etc/ssh/sshd_config.d/99-hardening.conf /etc/ssh/sshd_confi
 
 The `host drift` Cronicle job compares the host with `host/` on `main` every morning, and the scripts installed by hand (`scripts/installed-copies.txt`: the deploy scripts, their library and the job scripts) with their copies. It lists files that differ, are missing, or sit unlisted in a managed directory (the infisical-agent templates, Cronicle's mail templates), by name only, and fails, so a hand edit on the host or an install that was forgotten shows up as a failed job.
 
-## Secrets and settings
+### Secrets and settings
 
 | Name | Where | What |
 | --- | --- | --- |
@@ -258,7 +248,6 @@ The `host drift` Cronicle job compares the host with `host/` on `main` every mor
 | `STACKS_DEPLOY_SSH_KEY` | repository secret | Private key for the forced command. Only the public half exists on the host. |
 | per-stack keys | Infisical, rendered to `/opt/<stack>/.env` | Listed in each stack's `.env.example`. |
 | `CRONICLE_API_KEY`, `NOTIFY_EMAIL` | Infisical `droplet-deploy` / `prod` / `/cronicle-sync`, rendered to `/etc/webgooh-stacks/cronicle-sync.env` | Cronicle key `stacks-sync` (`create_events`, `edit_events`) and the failure notification address. Used only on the host. |
-
 | `STACKS_DEPLOY` | repository variable | Set to `true` to enable the deploy job. While unset, pushes to `main` skip the deploy and stay green. |
 
 The three secrets belong to the `Production` environment, which is restricted to `main`.
