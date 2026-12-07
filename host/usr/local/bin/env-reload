@@ -10,12 +10,23 @@
 #   - The agent is not guaranteed to fire this only when content changed, and a
 #     recreate on every poll would restart every stack every minute. Hash the
 #     file and exit early when it matches the last applied one.
+#
+# A Kamal app passes the uid its container runs as. Its .env is mounted
+# read-only into the container and loaded by the app at start, so the file
+# belongs to that uid (0400) and a change restarts the app's running containers.
 set -euo pipefail
 
-app=${1:?kullanim: env-reload <app>}
-env_path="/opt/$app/.env"
-state_dir="/var/lib/infisical-agent"
+app=${1:?kullanim: env-reload <app> [<container-uid>]}
+uid=${2:-}
+opt=${ENV_RELOAD_OPT:-/opt}
+env_path="$opt/$app/.env"
+state_dir=${ENV_RELOAD_STATE:-/var/lib/infisical-agent}
 state="$state_dir/$app.sha"
+
+if ! [[ -z $uid || $uid =~ ^[0-9]+$ ]]; then
+    echo "env-reload: uid '$uid' sayi degil" >&2
+    exit 1
+fi
 
 if [ ! -f "$env_path" ]; then
     echo "env-reload: $env_path yok, atlandi" >&2
@@ -29,7 +40,12 @@ if [ "$keys" -lt 1 ]; then
     exit 1
 fi
 
-chmod 600 "$env_path"
+if [ -n "$uid" ]; then
+    chown "$uid:root" "$env_path"
+    chmod 400 "$env_path"
+else
+    chmod 600 "$env_path"
+fi
 mkdir -p "$state_dir"
 
 sum=$(sha256sum "$env_path" | cut -d' ' -f1)
@@ -38,12 +54,22 @@ if [ -f "$state" ] && [ "$(cat "$state")" = "$sum" ]; then
     exit 0
 fi
 
+if [ -n "$uid" ]; then
+    mapfile -t containers < <(docker ps -q --filter "label=service=$app")
+    if [ "${#containers[@]}" -gt 0 ]; then
+        docker restart "${containers[@]}" >/dev/null
+    fi
+    echo "$sum" >"$state"
+    echo "env-reload: $app yeni env ile yeniden baslatildi (${#containers[@]} container, $keys key)"
+    exit 0
+fi
+
 # --force-recreate: compose does not reliably hash env_file contents, so a plain
 # `up -d` can leave the container running with the previous env.
 # Pin the image the last deploy released. Without IMAGE_TAG the compose file
 # falls back to :latest, which on this host can be an old local image, so an
 # env change would silently roll the app back to stale code.
-release="/opt/$app/release.env"
+release="$opt/$app/release.env"
 if [ -f "$release" ]; then
     tag=$(sed -n 's/^IMAGE_TAG=//p' "$release" | tail -1)
     if ! [[ "$tag" =~ ^[0-9a-f]{40}$ ]]; then
@@ -53,7 +79,7 @@ if [ -f "$release" ]; then
     export IMAGE_TAG="$tag"
 fi
 
-cd "/opt/$app"
+cd "$opt/$app"
 docker compose up -d --force-recreate
 
 echo "$sum" >"$state"
