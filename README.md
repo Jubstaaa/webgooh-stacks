@@ -72,12 +72,15 @@ The site repository's workflow uses the deploy-actions `static` action.
 | App | Repository | Notes |
 | --- | --- | --- |
 | `acw` | `acw-istanbul` | Private image, SQLite snapshots of the Payload database. |
-| `hono-telescope` | `hono-telescope` | The demo of the library. |
 | `portfolio` | `portfolio` | |
 | `standup-mr` | `standup-mr` (remote connector) | SQLite snapshots. |
 | `statbox` | `statbox` | SQLite snapshots of the API cache, 3 kept. |
 | `webgooh` | `webgooh` | SQLite snapshots. |
 | `ec-bot` | `ec-bot` | A scheduled job (`KIND=job`): no compose file; a release only pulls the private image and records its tag, and the Cronicle job runs it. |
+
+### Kamal apps
+
+`hono-telescope` deploys with Kamal from its own repository as the `deploy` user (docker group, `restrict` key in `host/home/deploy/.ssh/authorized_keys`). kamal-proxy listens on `127.0.0.1:3100` and Caddy forwards the app's hostname to it.
 
 ### Static sites
 
