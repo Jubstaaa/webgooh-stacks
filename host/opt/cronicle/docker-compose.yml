@@ -1,6 +1,6 @@
 services:
     cronicle:
-        image: cronicle/edge:v1.15.4
+        image: cronicle/edge:v1.15.4@sha256:999d0a20d2cf14b1e085a7b969eab642c89d1e41e89a136e973c84d4027b1efb
         container_name: cronicle
         hostname: cronicle
         command: manager
