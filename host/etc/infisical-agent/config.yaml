@@ -23,7 +23,7 @@ templates:
     config:
       polling-interval: 60s
       execute:
-        command: /usr/local/bin/env-reload webgooh
+        command: /usr/local/bin/env-reload webgooh 1001
         timeout: 180
   - source-path: /etc/infisical-agent/templates/statbox.tpl
     destination-path: /opt/statbox/.env
