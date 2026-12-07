@@ -14,6 +14,10 @@ registry_user="${REGISTRY_USER:-}"
 new_digest="${DIGEST:-}"
 
 check_snapshot_inputs
+
+stop_app() {
+    IMAGE_TAG="$TAG" docker compose stop "$SERVICE"
+}
 [[ -z "$new_digest" || "$new_digest" =~ ^sha256:[0-9a-f]{64}$ ]] ||
     fail "image-digest must be sha256:<64 hex characters>, got '$new_digest'"
 

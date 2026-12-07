@@ -82,6 +82,8 @@ The site repository's workflow uses the deploy-actions `static` action.
 
 A Kamal app with secrets mounts `/opt/<app>/.env` read-only at `/run/secrets/app.env` and loads it at start. Its `infisical-agent` entry runs `env-reload <app> <uid>` with the uid the container runs as: the file then belongs to that uid with mode 0400, and a changed value restarts the app's running containers (`docker restart`, a few seconds of downtime) instead of recreating a compose stack. Without the uid, `env-reload` keeps the compose behaviour.
 
+A Kamal app with SQLite databases gets snapshots from `app-snapshot` (`scripts/app-snapshot.sh`, installed as `/usr/local/bin/app-snapshot`), which the `deploy` user runs through the one rule in `host/etc/sudoers.d/app-snapshot`. It reuses deploy-app's snapshot library: `snapshot <running-tag>` before a release, `restore <tag>` (refused while any container labelled `service=<app>` runs) and `prune` after a healthy release; the `kamal` action of deploy-actions calls it. The rule grants nothing `deploy` lacks, since its docker group is root-equivalent; it keeps the snapshot logic in one tested script on the host.
+
 ### Static sites
 
 `brief`, `hitslop` (tailwind-hitslop), `pixelguess` (pixel-guess), `portfolio`, `yasinrofcanin` (yasin-rofcanin) and `yasinrofcanin-beta` (yasin-rofcanin-site), served by webgooh-proxy from `/opt/proxy/sites/<site>`.

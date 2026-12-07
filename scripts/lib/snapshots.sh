@@ -164,7 +164,7 @@ restore_all() {
         fi
         pending+=("$db=$prepared")
     done
-    if ! IMAGE_TAG="$TAG" docker compose stop "$SERVICE"; then
+    if ! stop_app; then
         for i in "${pending[@]}"; do rm -f -- "${i#*=}"; done
         return 1
     fi
