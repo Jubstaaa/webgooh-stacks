@@ -47,7 +47,7 @@ jobs:
               run: scripts/check.sh
 
             - name: Pin the droplet host key
-              uses: Jubstaaa/deploy-actions/ssh@b2bd7974efdc748974bf30f7d34f8ef394110e0b # v4.5.0
+              uses: Jubstaaa/deploy-actions/ssh@fc73d906893aed3273209305e884180db9421992 # v4.6.0
               with:
                   host: ${{ secrets.STACKS_DEPLOY_HOST }}
                   user: root
