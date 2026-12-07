@@ -1,6 +1,6 @@
 services:
     postgres:
-        image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
         container_name: glitchtip-postgres
         restart: unless-stopped
         mem_limit: 256m
@@ -38,7 +38,7 @@ services:
             - ./backups:/backups
 
     web:
-        image: glitchtip/glitchtip:6.2.6@sha256:a3d8eb1b36c1e1603d55ab32711ea3dd8115874742a781a57391a62a16e0dff6
+        image: glitchtip/glitchtip:7.0.1@sha256:21e73ff06844268d9410c5bf3585fe125452608d1ff88f98d9a0405b9d9d2876
         container_name: glitchtip
         restart: unless-stopped
         mem_limit: 384m
