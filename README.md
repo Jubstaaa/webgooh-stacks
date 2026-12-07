@@ -72,7 +72,6 @@ The site repository's workflow uses the deploy-actions `static` action.
 | App | Repository | Notes |
 | --- | --- | --- |
 | `acw` | `acw-istanbul` | Private image, SQLite snapshots of the Payload database. |
-| `portfolio` | `portfolio` | |
 | `standup-mr` | `standup-mr` (remote connector) | SQLite snapshots. |
 | `statbox` | `statbox` | SQLite snapshots of the API cache, 3 kept. |
 | `webgooh` | `webgooh` | SQLite snapshots. |
@@ -84,7 +83,7 @@ The site repository's workflow uses the deploy-actions `static` action.
 
 ### Static sites
 
-`brief`, `hitslop` (tailwind-hitslop), `pixelguess` (pixel-guess), `yasinrofcanin` (yasin-rofcanin) and `yasinrofcanin-beta` (yasin-rofcanin-site), served by webgooh-proxy from `/opt/proxy/sites/<site>`.
+`brief`, `hitslop` (tailwind-hitslop), `pixelguess` (pixel-guess), `portfolio`, `yasinrofcanin` (yasin-rofcanin) and `yasinrofcanin-beta` (yasin-rofcanin-site), served by webgooh-proxy from `/opt/proxy/sites/<site>`.
 
 `stacks/glitchtip/backup.sh` is run by Cronicle on the host from `/opt/glitchtip`. The deploy does not install helper files, only the compose file.
 
