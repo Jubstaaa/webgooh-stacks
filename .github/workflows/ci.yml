@@ -69,3 +69,9 @@ jobs:
 
             - name: Test env-reload as root (it changes the owner of .env)
               run: sudo bats scripts/test/env-reload.bats
+
+            - name: Test app-snapshot as root (it switches to the database owner)
+              run: sudo bats scripts/test/app-snapshot.bats
+
+            - name: Check the sudoers rules
+              run: sudo visudo -c -f host/etc/sudoers.d/app-snapshot

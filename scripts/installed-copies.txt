@@ -1,6 +1,7 @@
 scripts/deploy-stacks.sh /usr/local/bin/deploy-stacks
 scripts/deploy-app.sh /usr/local/bin/deploy-app
 scripts/deploy-site.sh /usr/local/bin/deploy-site
+scripts/app-snapshot.sh /usr/local/bin/app-snapshot
 scripts/lib/ /usr/local/lib/webgooh-stacks/
 jobs/scripts/droplet-backup.sh /usr/local/bin/cronicle-droplet-backup
 jobs/scripts/ec-bot.sh /usr/local/bin/cronicle-ec-bot
