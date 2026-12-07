@@ -25,13 +25,6 @@ templates:
       execute:
         command: /usr/local/bin/env-reload webgooh
         timeout: 180
-  - source-path: /etc/infisical-agent/templates/portfolio.tpl
-    destination-path: /opt/portfolio/.env
-    config:
-      polling-interval: 60s
-      execute:
-        command: /usr/local/bin/env-reload portfolio
-        timeout: 180
   - source-path: /etc/infisical-agent/templates/statbox.tpl
     destination-path: /opt/statbox/.env
     config:
