@@ -72,13 +72,12 @@ The site repository's workflow uses the deploy-actions `static` action.
 | App | Repository | Notes |
 | --- | --- | --- |
 | `acw` | `acw-istanbul` | Private image, SQLite snapshots of the Payload database. |
-| `standup-mr` | `standup-mr` (remote connector) | SQLite snapshots. |
 | `webgooh` | `webgooh` | SQLite snapshots. |
 | `ec-bot` | `ec-bot` | A scheduled job (`KIND=job`): no compose file; a release only pulls the private image and records its tag, and the Cronicle job runs it. |
 
 ### Kamal apps
 
-`hono-telescope` and `statbox` deploy with Kamal from their own repositories as the `deploy` user (docker group, `restrict` key in `host/home/deploy/.ssh/authorized_keys`). kamal-proxy listens on `127.0.0.1:3100` and Caddy forwards the app's hostname to it.
+`hono-telescope`, `standup-mr` (remote connector) and `statbox` deploy with Kamal from their own repositories as the `deploy` user (docker group, `restrict` key in `host/home/deploy/.ssh/authorized_keys`). kamal-proxy listens on `127.0.0.1:3100` and Caddy forwards the app's hostname to it.
 
 A Kamal app with secrets mounts `/opt/<app>/.env` read-only at `/run/secrets/app.env` and loads it at start. Its `infisical-agent` entry runs `env-reload <app> <uid>` with the uid the container runs as: the file then belongs to that uid with mode 0400, and a changed value restarts the app's running containers (`docker restart`, a few seconds of downtime) instead of recreating a compose stack. Without the uid, `env-reload` keeps the compose behaviour.
 
