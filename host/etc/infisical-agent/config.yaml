@@ -30,7 +30,7 @@ templates:
     config:
       polling-interval: 60s
       execute:
-        command: /usr/local/bin/env-reload statbox
+        command: /usr/local/bin/env-reload statbox 1001
         timeout: 180
   - source-path: /etc/infisical-agent/templates/beszel.tpl
     destination-path: /opt/beszel/.env

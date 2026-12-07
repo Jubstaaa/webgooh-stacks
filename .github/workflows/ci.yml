@@ -66,3 +66,6 @@ jobs:
 
             - name: Test the SQLite snapshots as root (they switch to the database owner)
               run: sudo bats scripts/test/release-app-snapshots.bats
+
+            - name: Test env-reload as root (it changes the owner of .env)
+              run: sudo bats scripts/test/env-reload.bats
