@@ -51,7 +51,7 @@ templates:
     config:
       polling-interval: 60s
       execute:
-        command: /usr/local/bin/env-reload standup-mr
+        command: /usr/local/bin/env-reload standup-mr 1000
         timeout: 180
   - source-path: /etc/infisical-agent/templates/cronicle.tpl
     destination-path: /opt/cronicle/.env
