@@ -16,7 +16,7 @@ templates:
     config:
       polling-interval: 60s
       execute:
-        command: /usr/local/bin/env-reload acw
+        command: /usr/local/bin/env-reload acw 1001
         timeout: 180
   - source-path: /etc/infisical-agent/templates/webgooh.tpl
     destination-path: /opt/webgooh/.env
