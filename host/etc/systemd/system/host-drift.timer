@@ -1,0 +1,9 @@
+[Unit]
+Description=Run host-drift on schedule
+
+[Timer]
+OnCalendar=*-*-* 07:30:00 Europe/Istanbul
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Restic backup of /opt and the SQLite snapshots to Spaces
+OnFailure=notify-failure@%n.service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart=/usr/local/bin/restic-backup
+TimeoutStartSec=1800

@@ -55,7 +55,7 @@ assert "apply creates every event" test "$(grep -c '^create_event ' "$work/write
 assert "apply resolves categories to ids" grep -q '"category":"c-server"' "$work/writes.log"
 assert "apply inlines script_file as script" grep -q '"script":"#!/bin/sh' "$work/writes.log"
 assert "apply substitutes the notify address" grep -q 'ops@example.invalid' "$work/writes.log"
-assert "glitchtip backup is created enabled" grep -q '"enabled":1.*"title":"glitchtip backup"' "$work/writes.log"
+assert "glitchtip backup is created disabled" grep -q '"enabled":0.*"title":"glitchtip backup"' "$work/writes.log"
 assert "apply leaves no script_file or placeholder" test "$(grep -c 'script_file\|NOTIFY_EMAIL' "$work/writes.log")" = 0
 
 jq -n '{code: 0, rows: [

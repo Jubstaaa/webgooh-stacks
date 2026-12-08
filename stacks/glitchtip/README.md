@@ -10,11 +10,10 @@ The stack is installed and running on the host. The compose file is deployed by 
 /opt/glitchtip/
   docker-compose.yml   deploy-managed
   .env                 rendered by infisical-agent, root 0600
-  backup.sh            pg_dump backup, run by Cronicle
   backups/             dumps, owned by uid 999 (the postgres user), mode 0700
 ```
 
-The Postgres data lives in the named volume `pg-data`, deliberately outside `/opt`: the nightly `droplet backup` tars `/opt`, and a running Postgres data directory copies inconsistently. The consistent copy is the dump in `backups/`, which that tar includes.
+The Postgres data lives in the named volume `pg-data`, deliberately outside `/opt`: the nightly restic backup copies `/opt`, and a running Postgres data directory copies inconsistently. The consistent copy is the dump in `backups/`, which that backup includes.
 
 ### Environment
 
@@ -69,21 +68,11 @@ Outbound SMTP is closed on the droplet, so invitations show up as links in the U
 
 ## Deployment
 
-Compose changes ship through this repository (see the [root README](../../README.md#deployment)). Helper files such as `backup.sh` are not deployed; they are host-side copies.
+Compose changes ship through this repository (see the [root README](../../README.md#deployment)). The backup script is not deployed; it is a host-side copy.
 
 ### Backup and restore
 
-`backup.sh` runs `pg_dump -Fc`, verifies the dump with `pg_restore --list` and keeps the last 7 files. The `/opt` tar of `droplet backup` then carries the dumps into the encrypted off-host copy.
-
-Status: the Cronicle job `glitchtip backup` does not exist yet. Its definition is `jobs/events/glitchtip-backup.json`, disabled until the restricted key below exists. `backup.sh` uses `docker exec`, so the job runs on the host over SSH, like `droplet backup`.
-
-Least-privilege option: do not reuse the root key of `droplet backup`. Create a separate key whose `authorized_keys` entry can run only this script:
-
-```
-restrict,command="/opt/glitchtip/backup.sh" ssh-ed25519 <public key> cronicle-glitchtip-backup
-```
-
-The one-time steps are in [jobs/README.md](../../jobs/README.md).
+`glitchtip-backup.timer` runs `/usr/local/bin/glitchtip-backup` (`host/usr/local/bin/glitchtip-backup`) every day at 06:02 Istanbul: `pg_dump -Fc`, verified with `pg_restore --list`, keeping the last 7 files. The restic backup at 06:45 carries the dumps into the encrypted off-host repository. A failure mails `NOTIFY_EMAIL` (see [Scheduled jobs](../../scripts/README.md#scheduled-jobs)).
 
 Restore:
 
@@ -96,7 +85,7 @@ docker exec glitchtip-postgres pg_restore -U glitchtip -d glitchtip --no-owner /
 docker compose up -d --wait
 ```
 
-An older dump comes from the off-host archive with `rclone copy spaces-crypt:encrypted/droplet/YYYY/MM/<archive>` (the archive the `droplet backup` job writes, see [jobs/README.md](../../jobs/README.md)).
+An older dump comes from the restic repository: `restic restore <snapshot> --include /opt/glitchtip/backups --target <dir>` with the flags in [Scheduled jobs](../../scripts/README.md#scheduled-jobs).
 
 ### Upgrade
 
@@ -104,7 +93,7 @@ The image tag stays on `glitchtip/glitchtip:6`. Read the [release blog](https://
 
 ```
 cd /opt/glitchtip
-./backup.sh
+systemctl start glitchtip-backup.service
 docker compose pull
 docker compose up -d --wait
 docker compose logs --tail 50 web
