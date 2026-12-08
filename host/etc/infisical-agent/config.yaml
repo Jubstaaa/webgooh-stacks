@@ -88,3 +88,10 @@ templates:
       execute:
         command: /usr/bin/chmod 600 /etc/webgooh-stacks/cronicle-sync.env
         timeout: 30
+  - source-path: /etc/infisical-agent/templates/jobs.tpl
+    destination-path: /etc/webgooh-jobs.env
+    config:
+      polling-interval: 60s
+      execute:
+        command: /usr/bin/chmod 600 /etc/webgooh-jobs.env
+        timeout: 30

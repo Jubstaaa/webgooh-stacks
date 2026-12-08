@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-drift=$here/../../jobs/scripts/host-drift.sh
+drift=$here/../../host/usr/local/bin/host-drift
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
@@ -11,7 +11,7 @@ repo=$work/repo
 mkdir -p "$repo/host/etc/infisical-agent/templates" "$repo/host/etc/app"
 echo a >"$repo/host/etc/app/a.conf"
 echo t >"$repo/host/etc/infisical-agent/templates/t.tpl"
-mkdir -p "$repo/scripts/lib" "$repo/jobs/scripts"
+mkdir -p "$repo/scripts/lib"
 echo deploy >"$repo/scripts/deploy.sh"
 echo lib >"$repo/scripts/lib/one.sh"
 printf '%s\n' '# comment' 'scripts/deploy.sh /usr/local/bin/deploy' 'scripts/lib/ /usr/local/lib/stacks/' >"$repo/scripts/installed-copies.txt"

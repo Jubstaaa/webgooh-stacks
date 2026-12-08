@@ -2,8 +2,8 @@
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-backup=$here/../../jobs/scripts/restic-backup.sh
-restore_test=$here/../../jobs/scripts/restic-restore-test.sh
+backup=$here/../../host/usr/local/bin/restic-backup
+restore_test=$here/../../host/usr/local/bin/restic-restore-test
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0

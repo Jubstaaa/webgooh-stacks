@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-prune=$here/../../jobs/scripts/image-prune.sh
+prune=$here/../../host/usr/local/bin/image-prune
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0

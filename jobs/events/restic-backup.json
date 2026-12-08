@@ -1,7 +1,7 @@
 {
     "catch_up": 1,
     "category": "Server",
-    "enabled": 1,
+    "enabled": 0,
     "max_children": 0,
     "notes": "Nightly restic backup of the SQLite snapshots and /opt into the restic repository on the private webgooh-backups Spaces bucket; keeps 30 daily and 12 monthly snapshots. Log: /var/log/restic-backup.log",
     "notify_fail": "${NOTIFY_EMAIL}",

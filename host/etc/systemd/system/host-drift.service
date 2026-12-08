@@ -1,0 +1,10 @@
+[Unit]
+Description=Compare the host configuration with host/ on main
+OnFailure=notify-failure@%n.service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/host-drift
+TimeoutStartSec=300

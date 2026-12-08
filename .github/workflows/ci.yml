@@ -32,7 +32,7 @@ jobs:
                       git --redact --exit-code 1 /repo
 
             - name: Lint shell scripts
-              run: shellcheck -x scripts/*.sh scripts/lib/release-app.sh scripts/lib/prune-images.sh scripts/lib/release-site.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh host/usr/local/bin/env-reload
+              run: shellcheck -x scripts/*.sh scripts/lib/release-app.sh scripts/lib/prune-images.sh scripts/lib/release-site.sh scripts/test/*.sh jobs/scripts/*.sh host/usr/local/bin/*
 
             - name: Lint YAML
               run: pipx run yamllint==1.37.1 -c .yamllint.yml stacks host .github renovate.json .yamllint.yml
@@ -57,6 +57,9 @@ jobs:
 
             - name: Test the restic backup and restore test
               run: scripts/test/restic-backup.test.sh
+
+            - name: Test the failure mail
+              run: scripts/test/notify-failure.test.sh
 
             - name: Install bats and sqlite3
               run: sudo apt-get update -qq && sudo apt-get install -y -qq bats sqlite3 rsync

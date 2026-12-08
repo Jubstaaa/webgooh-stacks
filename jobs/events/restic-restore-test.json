@@ -1,7 +1,7 @@
 {
     "catch_up": 1,
     "category": "Server",
-    "enabled": 1,
+    "enabled": 0,
     "max_children": 0,
     "notes": "Monthly: restic check reading a tenth of the data, then the latest snapshot's databases, acw .env and origin certificate keys restored into a scratch directory and verified.",
     "notify_fail": "${NOTIFY_EMAIL}",

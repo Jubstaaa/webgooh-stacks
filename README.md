@@ -27,7 +27,7 @@ flowchart LR
     S -->|failure| B[Previous compose restored]
 ```
 
-`stacks/` holds third-party stacks and `apps/` the compose files and deploy settings of our own apps; each installs to `/opt/<name>` on the host. Three forced commands on the host are the only way in: `deploy-stacks` (this repository's key, a commit sha only), `deploy-app <app>` and `deploy-site <site>` (each app's and site's key, a release only). `jobs/` defines the Cronicle events, synced from the same commit, and `host/` mirrors the host's own configuration, checked daily for drift.
+`stacks/` holds third-party stacks and `apps/` the compose files and deploy settings of our own apps; each installs to `/opt/<name>` on the host. Three forced commands on the host are the only way in: `deploy-stacks` (this repository's key, a commit sha only), `deploy-app <app>` and `deploy-site <site>` (each app's and site's key, a release only). `jobs/` defines the Cronicle events, synced from the same commit, and `host/` mirrors the host's own configuration and scheduled jobs, checked daily for drift.
 
 ## Usage
 
@@ -84,11 +84,9 @@ A Kamal app with SQLite databases gets snapshots from `app-snapshot` (`scripts/a
 
 None: every static site now ships as an nginx image with Kamal (above), and no key is bound to `deploy-site`.
 
-`stacks/glitchtip/backup.sh` is run by Cronicle on the host from `/opt/glitchtip`. The deploy does not install helper files, only the compose file.
+### Scheduled jobs
 
-### Cronicle jobs
-
-Scheduled jobs, their SSH keys and how a job's script is installed: [jobs/README.md](jobs/README.md).
+Backups, the restore test, the image prune and the drift check run as systemd timers on the host: [scripts/README.md](scripts/README.md#scheduled-jobs). The Cronicle events in `jobs/` are disabled and go when Cronicle is retired.
 
 ## Development
 
@@ -98,7 +96,8 @@ scripts/test/policy.test.sh            # one fixture per policy rule
 scripts/test/deploy-stacks.test.sh     # host script against a fake docker, a local git repository and a stub sync (needs flock)
 scripts/test/sync-cronicle.test.sh      # Cronicle sync against a fake API
 bats scripts/test                      # deploy-app, deploy-site and the release scripts against a fake docker (needs bats, sqlite3; release-app-snapshots.bats as root)
-shellcheck -x scripts/*.sh scripts/lib/release-app.sh scripts/lib/prune-images.sh scripts/lib/release-site.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh
+scripts/test/notify-failure.test.sh    # the failure mail against a fake curl
+shellcheck -x scripts/*.sh scripts/lib/release-app.sh scripts/lib/prune-images.sh scripts/lib/release-site.sh scripts/test/*.sh jobs/scripts/*.sh host/usr/local/bin/*
 ```
 
 ## Deployment

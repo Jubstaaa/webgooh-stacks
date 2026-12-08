@@ -1,7 +1,7 @@
 {
     "catch_up": 0,
     "category": "Brief",
-    "enabled": 1,
+    "enabled": 0,
     "max_children": 0,
     "notes": "Dispatches the Jubstaaa/brief weekly GitHub Actions workflow. BRIEF_GH_TOKEN (fine-grained, Actions read and write on Jubstaaa/brief only) comes from the Cronicle container environment, rendered from Infisical droplet-deploy prod /cronicle.",
     "notify_fail": "${NOTIFY_EMAIL}",
