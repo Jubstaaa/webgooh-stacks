@@ -15,6 +15,9 @@ services:
             APP_URL: https://metrics.webgooh.tech
             HEARTBEAT_URL: ${HEARTBEAT_URL}
             TRUSTED_AUTH_HEADER: Cf-Access-Authenticated-User-Email
+            # The published port reaches the hub from the network gateway (docker-proxy);
+            # direct connections from anywhere else cannot authenticate with the header.
+            TRUSTED_PROXY_IPS: 172.23.0.1
             SHARE_ALL_SYSTEMS: 'true'
         ports:
             - "127.0.0.1:8090:8090"
@@ -44,3 +47,10 @@ services:
             - /opt/beszel/agent_data:/var/lib/beszel-agent
             - /opt/beszel/socket:/beszel_socket
             - /var/run/docker.sock:/var/run/docker.sock:ro
+
+networks:
+    default:
+        ipam:
+            config:
+                - subnet: 172.23.0.0/16
+                  gateway: 172.23.0.1
