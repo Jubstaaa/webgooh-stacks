@@ -38,12 +38,13 @@ A service that really needs host networking or the Docker socket gets one line i
 | Stack | What |
 | --- | --- |
 | `beszel` | System and container metrics hub with its agent. Notes are in `stacks/beszel/README.md`. |
+| `caddy` | TLS and reverse proxy for `acwistanbul.com`, whose DNS is not on Cloudflare. Notes are in `stacks/caddy/README.md`. |
 | `cloudflared` | The Cloudflare Tunnel that is the only way into the admin hostnames (metrics, errors). Notes are in `stacks/cloudflared/README.md`. |
-| `glitchtip` | Error tracking, Postgres 18 and GlitchTip 6 in one compose file. Setup and operation notes are in `stacks/glitchtip/README.md`. |
+| `glitchtip` | Error tracking, Postgres 18 and GlitchTip 7 in one compose file. Setup and operation notes are in `stacks/glitchtip/README.md`. |
 
 ### Kamal apps
 
-`acw` (acw-istanbul, private image), `brief` (brief, nginx), `hitslop` (tailwind-hitslop, nginx), `hono-telescope`, `pixelguess` (pixel-guess, nginx), `portfolio` (portfolio, nginx), `standup-mr` (remote connector), `statbox`, `webgooh` and `yasinrofcanin` (yasin-rofcanin, nginx) deploy with Kamal from their own repositories as the `deploy` user (docker group, `restrict` key in `host/home/deploy/.ssh/authorized_keys`). kamal-proxy listens on `127.0.0.1:3100` and the Cloudflare Tunnel (stack `cloudflared`) forwards the app's hostname to it; only `www.acwistanbul.com`, whose DNS is not on Cloudflare, still comes through Caddy.
+`acw` (acw-istanbul, private image), `brief` (brief, nginx), `hitslop` (tailwind-hitslop, nginx), `hono-telescope`, `pixelguess` (pixel-guess, nginx), `portfolio` (portfolio, nginx), `standup-mr` (remote connector), `statbox`, `webgooh` and `yasinrofcanin` (yasin-rofcanin, nginx) deploy with Kamal from their own repositories as the `deploy` user (docker group, `restrict` key in `host/home/deploy/.ssh/authorized_keys`). kamal-proxy listens on `127.0.0.1:3100` and the Cloudflare Tunnel (stack `cloudflared`) forwards the app's hostname to it; only `acwistanbul.com`, whose DNS is not on Cloudflare, comes through Caddy (stack `caddy`).
 
 A Kamal app with secrets mounts `/opt/<app>/.env` read-only at `/run/secrets/app.env` and loads it at start. Its `infisical-agent` entry runs `env-reload <app> <uid>` with the uid the container runs as: the file then belongs to that uid with mode 0400, and a changed value restarts the app's running containers (`docker restart`, a few seconds of downtime) instead of recreating a compose stack. Without the uid, `env-reload` treats the name as a compose stack: the file becomes `root:deploy 0640` and the stack is recreated.
 

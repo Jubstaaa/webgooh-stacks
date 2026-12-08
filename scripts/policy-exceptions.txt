@@ -1,3 +1,4 @@
 docker-sock beszel/beszel-agent
 network-host beszel/beszel-agent
 network-host cloudflared/cloudflared
+network-host caddy/caddy
