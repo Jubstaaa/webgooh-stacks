@@ -46,9 +46,16 @@ FAKE
     [ ! -e "$FAKE_LOG" ]
 }
 
-@test "a compose app keeps a root-only env and is recreated" {
-    run "$reload" app
+@test "a compose stack's env is readable by the deploy group and the stack is recreated" {
+    ENV_RELOAD_GROUP=nogroup run "$reload" app
     [ "$status" -eq 0 ]
-    [ "$(stat -c '%u %a' "$ENV_RELOAD_OPT/app/.env")" = "0 600" ]
-    grep -qx 'docker compose up -d --force-recreate' "$FAKE_LOG"
+    [ "$(stat -c '%U %G %a' "$ENV_RELOAD_OPT/app/.env")" = "root nogroup 640" ]
+    grep -qx "docker compose --project-directory $ENV_RELOAD_OPT/app up -d --force-recreate" "$FAKE_LOG"
+}
+
+@test "an empty render applies nothing" {
+    : >"$ENV_RELOAD_OPT/app/.env"
+    run "$reload" app 1001
+    [ "$status" -eq 1 ]
+    [ ! -e "$FAKE_LOG" ]
 }

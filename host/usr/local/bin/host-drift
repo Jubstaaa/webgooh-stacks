@@ -29,13 +29,7 @@ done < <(find "$work/repo/host" -type f -print0 | sort -z)
 
 while read -r src dst; do
     [[ -z $src || $src == \#* ]] && continue
-    if [[ $src == */ ]]; then
-        for file in "$work/repo/$src"*; do
-            [[ -f $file ]] && compare "$file" "$dst$(basename "$file")"
-        done
-    else
-        compare "$work/repo/$src" "$dst"
-    fi
+    compare "$work/repo/$src" "$dst"
 done <"$work/repo/scripts/installed-copies.txt"
 
 for dir in "${MANAGED_DIRS[@]}"; do

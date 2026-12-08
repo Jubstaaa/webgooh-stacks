@@ -9,7 +9,7 @@ The stack is installed and running on the host. The compose file is deployed by 
 ```
 /opt/glitchtip/
   docker-compose.yml   deploy-managed
-  .env                 rendered by infisical-agent, root 0600
+  .env                 rendered by infisical-agent, root:deploy 0640
   backups/             dumps, owned by uid 999 (the postgres user), mode 0700
 ```
 
@@ -67,7 +67,7 @@ Outbound SMTP is closed on the droplet, so invitations show up as links in the U
 
 ## Deployment
 
-Compose changes ship through this repository (see the [root README](../../README.md#deployment)). The backup script is not deployed; it is a host-side copy.
+Compose changes ship through this repository (see the [root README](../../README.md#deployment)). The backup script is part of `host/` and installed by hand.
 
 ### Backup and restore
 
