@@ -39,13 +39,6 @@ templates:
       execute:
         command: /usr/local/bin/env-reload beszel
         timeout: 180
-  - source-path: /etc/infisical-agent/templates/proxy.tpl
-    destination-path: /opt/proxy/proxy.env
-    config:
-      polling-interval: 60s
-      execute:
-        command: /usr/local/bin/deploy-proxy apply-env
-        timeout: 900
   - source-path: /etc/infisical-agent/templates/standup-mr.tpl
     destination-path: /opt/standup-mr/.env
     config:
