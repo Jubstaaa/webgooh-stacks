@@ -74,7 +74,7 @@ The site repository's workflow uses the deploy-actions `static` action.
 
 ### Kamal apps
 
-`acw` (acw-istanbul, private image), `hitslop` (tailwind-hitslop, nginx), `hono-telescope`, `standup-mr` (remote connector), `statbox` and `webgooh` deploy with Kamal from their own repositories as the `deploy` user (docker group, `restrict` key in `host/home/deploy/.ssh/authorized_keys`). kamal-proxy listens on `127.0.0.1:3100` and Caddy forwards the app's hostname to it.
+`acw` (acw-istanbul, private image), `hitslop` (tailwind-hitslop, nginx), `hono-telescope`, `standup-mr` (remote connector), `statbox`, `webgooh` and `yasinrofcanin` (yasin-rofcanin, nginx) deploy with Kamal from their own repositories as the `deploy` user (docker group, `restrict` key in `host/home/deploy/.ssh/authorized_keys`). kamal-proxy listens on `127.0.0.1:3100` and Caddy forwards the app's hostname to it.
 
 A Kamal app with secrets mounts `/opt/<app>/.env` read-only at `/run/secrets/app.env` and loads it at start. Its `infisical-agent` entry runs `env-reload <app> <uid>` with the uid the container runs as: the file then belongs to that uid with mode 0400, and a changed value restarts the app's running containers (`docker restart`, a few seconds of downtime) instead of recreating a compose stack. Without the uid, `env-reload` keeps the compose behaviour.
 
@@ -82,7 +82,7 @@ A Kamal app with SQLite databases gets snapshots from `app-snapshot` (`scripts/a
 
 ### Static sites
 
-`brief`, `pixelguess` (pixel-guess), `portfolio` and `yasinrofcanin` (yasin-rofcanin), served by webgooh-proxy from `/opt/proxy/sites/<site>`.
+`brief`, `pixelguess` (pixel-guess) and `portfolio`, served by webgooh-proxy from `/opt/proxy/sites/<site>`.
 
 `stacks/glitchtip/backup.sh` is run by Cronicle on the host from `/opt/glitchtip`. The deploy does not install helper files, only the compose file.
 
