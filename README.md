@@ -10,7 +10,6 @@ Compose definitions of everything that runs on one shared server under `/opt/<na
 - **Narrow scope.** Only stacks named in the host allow-list are touched, and only their `docker-compose.yml`. `.env` (rendered by `infisical-agent`), data volumes, other files and other stacks are never modified.
 - **Adoption without churn.** A stack whose compose file is byte-identical to the installed one is skipped, so adopting a hand-installed stack is a no-op.
 - **Automatic rollback.** A new file is validated on the host, installed, brought up with `up -d --wait` and checked for stopped services. Any failure restores that stack's previous compose file and fails the run.
-- **Cronicle jobs from the same commit.** After the stacks, the host runs `scripts/sync-cronicle.sh apply` from the deployed commit against the local Cronicle, so `jobs/` is the source of truth for Cronicle events. Nothing from the runner chooses its mode or arguments, and Cronicle's API is never exposed through Cloudflare Access.
 - **Serialised and logged.** A host lock prevents parallel deploys; every deploy, skip, rollback and refusal is one line in `/opt/stacks/deploy.log`.
 - **Least privilege in CI.** The workflow runs only on pushes to `main` and on manual dispatch by the repository owner, in an environment restricted to `main`.
 
@@ -27,7 +26,7 @@ flowchart LR
     S -->|failure| B[Previous compose restored]
 ```
 
-`stacks/` holds third-party stacks and `apps/` the compose files and deploy settings of our own apps; each installs to `/opt/<name>` on the host. Three forced commands on the host are the only way in: `deploy-stacks` (this repository's key, a commit sha only), `deploy-app <app>` and `deploy-site <site>` (each app's and site's key, a release only). `jobs/` defines the Cronicle events, synced from the same commit, and `host/` mirrors the host's own configuration and scheduled jobs, checked daily for drift.
+`stacks/` holds third-party stacks and `apps/` the compose files and deploy settings of our own apps; each installs to `/opt/<name>` on the host. Three forced commands on the host are the only way in: `deploy-stacks` (this repository's key, a commit sha only), `deploy-app <app>` and `deploy-site <site>` (each app's and site's key, a release only). `host/` mirrors the host's own configuration and scheduled jobs, checked daily for drift.
 
 ## Usage
 
@@ -48,7 +47,7 @@ An app is our own image, released by its repository's deploy workflow through `d
 2. On the host, as root: create `/opt/<name>`, let `infisical-agent` render its `.env`, and add `<name>` to `/opt/stacks/allowed`. The next deploy of this repository installs the two files; the app's first release starts it.
 3. Generate the app's key and add `restrict,command="/usr/local/bin/deploy-app <name>" ssh-ed25519 <public key> gh-actions-<repo>-deploy` to `/root/.ssh/authorized_keys`. The private half goes to the app repository's deploy secret.
 
-A scheduled job instead of a service gets only `apps/<name>/deploy.env` with `KIND=job`, `IMAGE`, `KEEP_IMAGES` and `PRIVATE_IMAGE`: a release pulls the image with the deploy's token and writes its tag to `/opt/<name>/release.env`, which the job's script in `jobs/scripts/` reads.
+A scheduled job instead of a service gets only `apps/<name>/deploy.env` with `KIND=job`, `IMAGE`, `KEEP_IMAGES` and `PRIVATE_IMAGE`: a release pulls the image with the deploy's token and writes its tag to `/opt/<name>/release.env`, which the job's scheduler reads. No app uses it now.
 
 The app repository's workflow releases with the deploy-actions `compose` action, which sends only the tag, the digest and, for a private image, a short-lived registry token. A change to the compose file or to `deploy.env` is a pull request here; deploy-stacks brings the app up again on its released tag.
 
@@ -64,7 +63,7 @@ The site repository's workflow uses the deploy-actions `static` action.
 | Stack | What |
 | --- | --- |
 | `beszel` | System and container metrics hub with its agent. Notes are in `stacks/beszel/README.md`. |
-| `cloudflared` | The Cloudflare Tunnel that is the only way into the admin hostnames (cron, metrics, errors). Notes are in `stacks/cloudflared/README.md`. |
+| `cloudflared` | The Cloudflare Tunnel that is the only way into the admin hostnames (metrics, errors). Notes are in `stacks/cloudflared/README.md`. |
 | `glitchtip` | Error tracking, Postgres 18 and GlitchTip 6 in one compose file. Setup and operation notes are in `stacks/glitchtip/README.md`. |
 
 ### Apps
@@ -86,25 +85,22 @@ None: every static site now ships as an nginx image with Kamal (above), and no k
 
 ### Scheduled jobs
 
-Backups, the restore test, the image prune and the drift check run as systemd timers on the host: [scripts/README.md](scripts/README.md#scheduled-jobs). The Cronicle events in `jobs/` are disabled and go when Cronicle is retired.
+Backups, the restore test, the image prune and the drift check run as systemd timers on the host: [scripts/README.md](scripts/README.md#scheduled-jobs).
 
 ## Development
 
 ```
 scripts/check.sh                       # resolve every stack, enforce the policy (needs docker compose and jq)
 scripts/test/policy.test.sh            # one fixture per policy rule
-scripts/test/deploy-stacks.test.sh     # host script against a fake docker, a local git repository and a stub sync (needs flock)
-scripts/test/sync-cronicle.test.sh      # Cronicle sync against a fake API
+scripts/test/deploy-stacks.test.sh     # host script against a fake docker and a local git repository (needs flock)
 bats scripts/test                      # deploy-app, deploy-site and the release scripts against a fake docker (needs bats, sqlite3; release-app-snapshots.bats as root)
 scripts/test/notify-failure.test.sh    # the failure mail against a fake curl
-shellcheck -x scripts/*.sh scripts/lib/release-app.sh scripts/lib/prune-images.sh scripts/lib/release-site.sh scripts/test/*.sh jobs/scripts/*.sh host/usr/local/bin/*
+shellcheck -x scripts/*.sh scripts/lib/release-app.sh scripts/lib/prune-images.sh scripts/lib/release-site.sh scripts/test/*.sh host/usr/local/bin/*
 ```
 
 ## Deployment
 
 Merges to `main` deploy through the forced command. The run fails if a stack did not come up healthy and was rolled back.
-
-After the stacks, the forced command runs `scripts/sync-cronicle.sh apply` from the deployed commit against `http://127.0.0.1:3012`, with the key from `/etc/webgooh-stacks/cronicle-sync.env`. The sync lines appear in the workflow output and in `/opt/stacks/deploy.log`, prefixed with `cronicle`. Without that file or with an empty key the step logs `cronicle sync skipped: no key` and the run stays green; a commit without `jobs/` (a rollback to before the jobs existed) is skipped the same way. A failed sync, for example Cronicle unreachable, logs `cronicle sync failed, the stacks are deployed` and fails the run: the stacks are already up, only the Cronicle update is missing. Edits made in the Cronicle UI to a managed event are overwritten by the next deploy.
 
 ### Roll back
 
@@ -143,7 +139,7 @@ The host layout, the one-time installation of the deploy scripts and the host co
 | `STACKS_DEPLOY_KNOWN_HOSTS` | repository secret | Pinned host key for that address (`ssh-keyscan -t ed25519 <host>`, verified out of band). |
 | `STACKS_DEPLOY_SSH_KEY` | repository secret | Private key for the forced command. Only the public half exists on the host. |
 | per-stack keys | Infisical, rendered to `/opt/<stack>/.env` | Listed in each stack's `.env.example`. |
-| `CRONICLE_API_KEY`, `NOTIFY_EMAIL` | Infisical `droplet-deploy` / `prod` / `/cronicle-sync`, rendered to `/etc/webgooh-stacks/cronicle-sync.env` | Cronicle key `stacks-sync` (`create_events`, `edit_events`) and the failure notification address. Used only on the host. |
+| `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `NOTIFY_EMAIL` | Infisical `droplet-deploy` / `prod` / `/cronicle` and `/cronicle-sync`, rendered to `/etc/webgooh-jobs.env` by `jobs.tpl` | Brevo SMTP login, sender and recipient of the failed-job mail. Used only on the host. |
 | `STACKS_DEPLOY` | repository variable | Set to `true` to enable the deploy job. While unset, pushes to `main` skip the deploy and stay green. |
 
 The three secrets belong to the `Production` environment, which is restricted to `main`.

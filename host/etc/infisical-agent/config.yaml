@@ -53,13 +53,6 @@ templates:
       execute:
         command: /usr/local/bin/env-reload standup-mr 1000
         timeout: 180
-  - source-path: /etc/infisical-agent/templates/cronicle.tpl
-    destination-path: /opt/cronicle/.env
-    config:
-      polling-interval: 60s
-      execute:
-        command: /usr/local/bin/env-reload cronicle
-        timeout: 180
   - source-path: /etc/infisical-agent/templates/cloudflared.tpl
     destination-path: /opt/cloudflared/.env
     config:
@@ -81,13 +74,6 @@ templates:
       execute:
         command: /usr/local/bin/env-reload glitchtip
         timeout: 300
-  - source-path: /etc/infisical-agent/templates/cronicle-sync.tpl
-    destination-path: /etc/webgooh-stacks/cronicle-sync.env
-    config:
-      polling-interval: 60s
-      execute:
-        command: /usr/bin/chmod 600 /etc/webgooh-stacks/cronicle-sync.env
-        timeout: 30
   - source-path: /etc/infisical-agent/templates/jobs.tpl
     destination-path: /etc/webgooh-jobs.env
     config:

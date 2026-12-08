@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 REPO_URL=${REPO_URL:-https://github.com/Jubstaaa/webgooh-stacks}
 ROOT=${ROOT:-}
-MANAGED_DIRS=(/etc/infisical-agent/templates /opt/cronicle/conf/emails)
+MANAGED_DIRS=(/etc/infisical-agent/templates)
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

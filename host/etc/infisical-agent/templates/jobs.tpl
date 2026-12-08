@@ -1,4 +1,4 @@
-{{- /* Renders /etc/webgooh-jobs.env, read by notify-failure@.service to mail a failed systemd job through Brevo. The SMTP login and sender are the ones Cronicle used, in droplet-deploy prod /cronicle; the recipient is NOTIFY_EMAIL in /cronicle-sync. Fixed key order and single quotes keep the file stable. */ -}}
+{{- /* Renders /etc/webgooh-jobs.env, read by notify-failure@.service to mail a failed systemd job through Brevo. The SMTP login and sender are in droplet-deploy prod /cronicle, the recipient NOTIFY_EMAIL in /cronicle-sync; both paths are named after the retired Cronicle. Fixed key order and single quotes keep the file stable. */ -}}
 {{- with listSecrets "6dfca7ee-531a-4c88-859b-51cc45a74b59" "prod" "/cronicle" -}}
 {{- range . }}{{ if eq .Key "CRONICLE_mail_options__auth__user" }}SMTP_USER='{{ .Value }}'{{ "\n" }}{{ end }}{{ end -}}
 {{- range . }}{{ if eq .Key "CRONICLE_mail_options__auth__pass" }}SMTP_PASS='{{ .Value }}'{{ "\n" }}{{ end }}{{ end -}}
