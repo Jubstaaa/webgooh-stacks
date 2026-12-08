@@ -39,9 +39,8 @@ The limits are 384 MB for GlitchTip and 256 MB for Postgres, 640 MB in total, wi
 
 All of this is in place:
 
-- **Proxy.** The vhost `errors.webgooh.tech` is in `webgooh-proxy`. Ingestion paths (`/api/*/envelope/`, `/api/*/store/`, `/api/*/security/`; POST and OPTIONS only, 1 MB body limit) bypass Access; everything else needs the `Cf-Access-Jwt-Assertion` header. An anonymous `GET /` is answered with the backend `/_health/`, which only proves the web process is up, not the database.
-- **DNS.** A proxied A record to the droplet.
-- **Cloudflare Access.** `Webgooh Errors` protects the UI (policy `Webgooh Admin`); `Webgooh Errors ingestion` is a bypass for the three ingestion path patterns. `minidump` and OTLP `/v1/logs` are not used and stay closed.
+- **Ingress.** The Cloudflare Tunnel sends `errors.webgooh.tech` straight to `127.0.0.1:3020` (stack `cloudflared`). The DNS record is a proxied CNAME to the tunnel.
+- **Cloudflare Access.** `Webgooh Errors` protects the UI (policy `Webgooh Admin`). Bypass apps open only what must be public: `Webgooh Errors ingestion` for the three ingestion path patterns (`/api/*/envelope/`, `/api/*/store/`, `/api/*/security/`), `Webgooh Errors health` for `/_health/` (the uptime check; it only proves the web process is up, not the database), and `Webgooh Errors MCP` for `/mcp`, `/mcp/*` and `/.well-known/oauth-authorization-server*` and `/.well-known/oauth-protected-resource*`. MCP clients authenticate with GlitchTip's own OAuth; the consent page `/oauth/authorize/` stays behind Access, so the person approving a client is signed in to Access too. `minidump` and OTLP `/v1/logs` are not used and stay closed.
 - **Rate limiting.** One Cloudflare rule on `POST /api/*` for the host: 10 requests per 10 seconds per IP, blocked for 10 seconds. These are the free-plan limits, and regex operators are not available on that plan, so the rule matches the wildcard path.
 
 Checked from outside without an Access session: the UI answers 302 to the Access login, non-ingestion API paths answer 302, an ingestion POST reaches GlitchTip (403 without a DSN), and the 429 appears after the limit.

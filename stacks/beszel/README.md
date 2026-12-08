@@ -41,7 +41,7 @@ The keys are listed in `.env.example`.
 
 ### Access
 
-The hub is reached through the shared Caddy in `Jubstaaa/webgooh-proxy`, behind Cloudflare Access. `TRUSTED_AUTH_HEADER` takes the user from the `Cf-Access-Authenticated-User-Email` header, which is safe only while Access guards the hostname and Caddy refuses non-Cloudflare sources. The proxy repository owns that; removing the Access application requires dropping the variable in the same change.
+The hub is reached through the Cloudflare Tunnel, behind Cloudflare Access; cloudflared validates the Access token before forwarding (stack `cloudflared`). `TRUSTED_AUTH_HEADER` takes the user from the `Cf-Access-Authenticated-User-Email` header, which is safe only while Access guards the hostname and the hub listens on loopback only. Only emails that exist as Beszel users get in. Removing the Access application requires dropping the variable in the same change. Sign out at `https://metrics.webgooh.tech/cdn-cgi/access/logout`: Beszel's own logout button ends only its browser session, and the header signs the next request straight back in.
 
 ## Deployment
 
