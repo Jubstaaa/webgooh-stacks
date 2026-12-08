@@ -4,7 +4,6 @@ scripts/deploy-site.sh /usr/local/bin/deploy-site
 scripts/app-snapshot.sh /usr/local/bin/app-snapshot
 scripts/lib/ /usr/local/lib/webgooh-stacks/
 jobs/scripts/droplet-backup.sh /usr/local/bin/cronicle-droplet-backup
-jobs/scripts/ec-bot.sh /usr/local/bin/cronicle-ec-bot
 jobs/scripts/host-drift.sh /usr/local/bin/cronicle-host-drift
 jobs/scripts/image-prune.sh /usr/local/bin/cronicle-image-prune
 jobs/scripts/restic-backup.sh /usr/local/bin/cronicle-restic-backup
