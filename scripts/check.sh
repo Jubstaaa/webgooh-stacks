@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-for dir in stacks/*/ apps/*/; do
+for dir in stacks/*/; do
     stack=$(basename "$dir")
     [[ -f $dir/docker-compose.yml ]] || continue
     echo "::group::$stack"

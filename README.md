@@ -71,7 +71,6 @@ The site repository's workflow uses the deploy-actions `static` action.
 
 | App | Repository | Notes |
 | --- | --- | --- |
-| `ec-bot` | `ec-bot` | A scheduled job (`KIND=job`): no compose file; a release only pulls the private image and records its tag, and the Cronicle job runs it. |
 
 ### Kamal apps
 
