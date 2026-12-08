@@ -53,7 +53,7 @@ services:
             GLITCHTIP_RETENTION_DAYS: '30'
             ENABLE_ADMIN: 'False'
             ENABLE_OPENAPI: 'False'
-            GLITCHTIP_ENABLE_MCP: 'False'
+            GLITCHTIP_ENABLE_MCP: 'True'
             GLITCHTIP_ENABLE_DUCKDB: 'False'
             GLITCHTIP_ENABLE_LOGS: 'False'
             GLITCHTIP_ENABLE_UPTIME: 'False'
