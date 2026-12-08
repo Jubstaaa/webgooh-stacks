@@ -1,54 +1,20 @@
 # Host scripts
 
-The deploy scripts, the host layout they manage and the host's own configuration. Commands below run as root on the host from a checkout of the repository root. How a push deploys and rolls back is in the [root README](../README.md#deployment).
+The host layout, the host's own configuration in `host/` and the scheduled jobs. Commands below run as root on the host from a checkout of the repository root. How a push deploys is in the [root README](../README.md#deployment).
 
 ## Host layout
 
 ```
-/usr/local/bin/deploy-stacks   copy of scripts/deploy-stacks.sh, root 0755, installed by hand
-/usr/local/bin/deploy-app      copy of scripts/deploy-app.sh, the same
-/usr/local/bin/deploy-site     copy of scripts/deploy-site.sh, the same
-/usr/local/lib/webgooh-stacks/ copy of scripts/lib/, root 0755, the same
-/opt/stacks/
-  allowed                      stack and app names the deploy may touch, one per line
-  deploy.log                   one line per deploy, skip, rollback and refusal
-  previous/<stack>.yml         compose file before the last change, for rollback
-  sites/<site>/                each static site's release record and history, root 0700, outside what its key can upload to
-/opt/<stack> or /opt/<app>/
-  docker-compose.yml           deploy-managed, never edit by hand
-  deploy.env                   apps only, deploy-managed
-  release.env                  apps only, written by deploy-app: the running tag and the rollback target
-  .env                         rendered by infisical-agent, root 0600, never in git
+/opt/<stack>/                  root:deploy 0750
+  docker-compose.yml           deploy:deploy 0644, written by the deploy, never edit by hand
+  .env                         root:deploy 0640, rendered by infisical-agent, never in git
   ...                          data and helper files, never touched by the deploy
+/usr/local/bin/app-snapshot    copy of scripts/app-snapshot.sh, root 0755, installed by hand
 ```
 
-Compose runs with `--project-directory /opt/<stack> -p <stack>`, so project and volume names are the ones a hand-run `docker compose` in that directory produces. Adopting a running stack therefore keeps its volumes.
+The deploy runs `docker compose --project-directory /opt/<stack>`, so project and volume names are the ones a hand-run `docker compose` in that directory produces.
 
-## Host installation
-
-As root on the host, once. The host needs `git`, `flock`, `docker compose`, `jq`, `curl` and bash 4 or later.
-
-```
-install -m 0755 scripts/deploy-stacks.sh /usr/local/bin/deploy-stacks
-install -m 0755 scripts/deploy-app.sh /usr/local/bin/deploy-app
-install -m 0755 scripts/deploy-site.sh /usr/local/bin/deploy-site
-install -d -m 0755 /usr/local/lib/webgooh-stacks
-install -m 0644 scripts/lib/*.sh /usr/local/lib/webgooh-stacks/
-install -d -m 0755 /opt/stacks
-printf 'glitchtip\n' > /opt/stacks/allowed
-```
-
-Generate a dedicated key pair on a trusted machine (`ssh-keygen -t ed25519 -f stacks-deploy -C webgooh-stacks-deploy -N ''`), keep the private half only as the secret `STACKS_DEPLOY_SSH_KEY`, and add this line to `/root/.ssh/authorized_keys` with the public half:
-
-```
-restrict,command="/usr/local/bin/deploy-stacks" ssh-ed25519 <public key> webgooh-stacks-deploy
-```
-
-Set the repository variable `STACKS_DEPLOY` to `true` last, once the script, the allow-list, the key line and the three secrets are in place: the deploy job is skipped until then.
-
-`restrict` disables pty, forwarding and agent use. To rotate: add the new line, update the secret, deploy, remove the old line.
-
-The host scripts are copies installed by hand, deliberately not by the deploy: a release that could replace its own forced command would turn the deploy key into root on the host. After a pull request changes `scripts/deploy-*.sh` or `scripts/lib/`, reinstall them from `main` and check with `cmp`. `deploy-site` needs `rrsync`, which ships with rsync 3.2.4 and later.
+`app-snapshot` is installed by hand, deliberately not by a deploy, because `deploy` runs it as root through `host/etc/sudoers.d/app-snapshot`. After a pull request changes it, reinstall it from `main` (`install -m 0755 scripts/app-snapshot.sh /usr/local/bin/app-snapshot`) and check with `cmp`. The host needs `sqlite3` and `setpriv` for it.
 
 ## Host configuration
 
@@ -60,7 +26,7 @@ Nothing installs these files. A change is a pull request, and after the merge it
 install -m 0644 host/etc/ssh/sshd_config.d/99-hardening.conf /etc/ssh/sshd_config.d/ && sshd -t && systemctl reload ssh
 ```
 
-`host-drift.timer` compares the host with `host/` on `main` every morning, and the scripts installed by hand (`scripts/installed-copies.txt`: the deploy scripts and their library) with their copies. It lists files that differ, are missing, or sit unlisted in a managed directory (the infisical-agent templates), by name only, and fails, so a hand edit on the host or an install that was forgotten shows up as a failed job and a mail.
+`host-drift.timer` compares the host with `host/` on `main` every morning, and the script installed by hand (`scripts/installed-copies.txt`: `app-snapshot`) with its copy. It lists files that differ, are missing, or sit unlisted in a managed directory (the infisical-agent templates), by name only, and fails, so a hand edit on the host or an install that was forgotten shows up as a failed job and a mail.
 
 ## Scheduled jobs
 

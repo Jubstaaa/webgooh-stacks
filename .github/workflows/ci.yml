@@ -32,7 +32,7 @@ jobs:
                       git --redact --exit-code 1 /repo
 
             - name: Lint shell scripts
-              run: shellcheck -x scripts/*.sh scripts/lib/release-app.sh scripts/lib/prune-images.sh scripts/lib/release-site.sh scripts/test/*.sh host/usr/local/bin/*
+              run: shellcheck -x scripts/*.sh scripts/test/*.sh host/usr/local/bin/*
 
             - name: Lint YAML
               run: pipx run yamllint==1.37.1 -c .yamllint.yml stacks host .github renovate.json .yamllint.yml
@@ -42,9 +42,6 @@ jobs:
 
             - name: Test the policy
               run: scripts/test/policy.test.sh
-
-            - name: Test the host deploy script
-              run: scripts/test/deploy-stacks.test.sh
 
             - name: Test the host drift check
               run: scripts/test/host-drift.test.sh
@@ -59,13 +56,7 @@ jobs:
               run: scripts/test/notify-failure.test.sh
 
             - name: Install bats and sqlite3
-              run: sudo apt-get update -qq && sudo apt-get install -y -qq bats sqlite3 rsync
-
-            - name: Test the app and site deploy scripts
-              run: bats scripts/test
-
-            - name: Test the SQLite snapshots as root (they switch to the database owner)
-              run: sudo bats scripts/test/release-app-snapshots.bats
+              run: sudo apt-get update -qq && sudo apt-get install -y -qq bats sqlite3
 
             - name: Test env-reload as root (it changes the owner of .env)
               run: sudo bats scripts/test/env-reload.bats

@@ -3,7 +3,6 @@
 setup() {
     [ "$(id -u)" -eq 0 ] || skip "needs root: snapshots switch to the database owner"
     export APP_SNAPSHOT_OPT=$BATS_TEST_TMPDIR/opt
-    export APP_SNAPSHOT_LIB=$BATS_TEST_DIRNAME/../lib
     export FAKE_LOG=$BATS_TEST_TMPDIR/docker.log
     mkdir -p "$APP_SNAPSHOT_OPT/app/data" "$BATS_TEST_TMPDIR/bin"
     cat >"$BATS_TEST_TMPDIR/bin/docker" <<'FAKE'

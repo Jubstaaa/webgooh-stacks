@@ -11,10 +11,9 @@ repo=$work/repo
 mkdir -p "$repo/host/etc/infisical-agent/templates" "$repo/host/etc/app"
 echo a >"$repo/host/etc/app/a.conf"
 echo t >"$repo/host/etc/infisical-agent/templates/t.tpl"
-mkdir -p "$repo/scripts/lib"
+mkdir -p "$repo/scripts"
 echo deploy >"$repo/scripts/deploy.sh"
-echo lib >"$repo/scripts/lib/one.sh"
-printf '%s\n' '# comment' 'scripts/deploy.sh /usr/local/bin/deploy' 'scripts/lib/ /usr/local/lib/stacks/' >"$repo/scripts/installed-copies.txt"
+printf '%s\n' '# comment' 'scripts/deploy.sh /usr/local/bin/deploy' >"$repo/scripts/installed-copies.txt"
 git -C "$repo" init -q
 git -C "$repo" add -A
 git -C "$repo" -c user.name=t -c user.email=t@t commit -qm init
@@ -23,9 +22,8 @@ root=$work/root
 reset_root() {
     rm -rf "$root"
     cp -R "$repo/host" "$root"
-    mkdir -p "$root/usr/local/bin" "$root/usr/local/lib/stacks"
+    mkdir -p "$root/usr/local/bin"
     cp "$repo/scripts/deploy.sh" "$root/usr/local/bin/deploy"
-    cp "$repo/scripts/lib/one.sh" "$root/usr/local/lib/stacks/one.sh"
 }
 
 expect() {
@@ -63,7 +61,7 @@ expect "a stale installed script fails" 1
 grep -q "differs from main: /usr/local/bin/deploy" "$work/out" || { echo "FAIL names the stale script"; failures=$((failures + 1)); }
 
 reset_root
-rm "$root/usr/local/lib/stacks/one.sh"
-expect "a missing installed library file fails" 1
+rm "$root/usr/local/bin/deploy"
+expect "a missing installed script fails" 1
 
 exit $((failures > 0))

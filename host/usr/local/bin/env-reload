@@ -1,86 +1,70 @@
 #!/usr/bin/env bash
 # Reload hook for the Infisical agent, which renders /opt/<app>/.env and then
-# calls this to put the new values into the running container.
+# calls this to put the new values into the running containers.
 #
-# Two guards, both learned the hard way:
-#   - An empty render means a failed fetch. Recreating a stack with that .env
-#     takes the site down, so refuse and leave the running container alone — it
-#     still holds the previous, working env. The threshold is 1 and not higher:
-#     statbox legitimately has a single secret.
-#   - The agent is not guaranteed to fire this only when content changed, and a
-#     recreate on every poll would restart every stack every minute. Hash the
-#     file and exit early when it matches the last applied one.
+#   env-reload <app> <container-uid>   a Kamal app: the file belongs to that uid
+#                                       (0400) and its containers are restarted
+#   env-reload <stack>                  a compose stack: root:deploy 0640, so the
+#                                       deploy user's `docker compose` can read
+#                                       it, and the stack is recreated
 #
-# A Kamal app passes the uid its container runs as. Its .env is mounted
-# read-only into the container and loaded by the app at start, so the file
-# belongs to that uid (0400) and a change restarts the app's running containers.
+# Two guards:
+#   - An empty render means a failed fetch. Applying it would take the service
+#     down, so refuse and leave the running containers on the previous env.
+#   - The agent may call this on every poll. Hash the file and exit early when
+#     it matches the last applied one.
 set -euo pipefail
 
-app=${1:?kullanim: env-reload <app> [<container-uid>]}
+app=${1:?usage: env-reload <app> [<container-uid>]}
 uid=${2:-}
 opt=${ENV_RELOAD_OPT:-/opt}
+group=${ENV_RELOAD_GROUP:-deploy}
 env_path="$opt/$app/.env"
 state_dir=${ENV_RELOAD_STATE:-/var/lib/infisical-agent}
 state="$state_dir/$app.sha"
 
 if ! [[ -z $uid || $uid =~ ^[0-9]+$ ]]; then
-    echo "env-reload: uid '$uid' sayi degil" >&2
+    echo "env-reload: uid '$uid' is not a number" >&2
     exit 1
 fi
 
-if [ ! -f "$env_path" ]; then
-    echo "env-reload: $env_path yok, atlandi" >&2
+if [[ ! -f $env_path ]]; then
+    echo "env-reload: $env_path does not exist" >&2
     exit 1
 fi
 
 keys=$(grep -cE '^[A-Za-z_][A-Za-z0-9_]*=' "$env_path" || true)
-
-if [ "$keys" -lt 1 ]; then
-    echo "env-reload: $env_path icinde sadece $keys key var, supheli - recreate yapilmadi" >&2
+if ((keys < 1)); then
+    echo "env-reload: $env_path has no keys; nothing applied" >&2
     exit 1
 fi
 
-if [ -n "$uid" ]; then
+if [[ -n $uid ]]; then
     chown "$uid:root" "$env_path"
     chmod 400 "$env_path"
 else
-    chmod 600 "$env_path"
+    chown "root:$group" "$env_path"
+    chmod 640 "$env_path"
 fi
 mkdir -p "$state_dir"
 
 sum=$(sha256sum "$env_path" | cut -d' ' -f1)
-
-if [ -f "$state" ] && [ "$(cat "$state")" = "$sum" ]; then
+if [[ -f $state && $(cat "$state") == "$sum" ]]; then
     exit 0
 fi
 
-if [ -n "$uid" ]; then
+if [[ -n $uid ]]; then
     mapfile -t containers < <(docker ps -q --filter "label=service=$app")
-    if [ "${#containers[@]}" -gt 0 ]; then
+    if ((${#containers[@]} > 0)); then
         docker restart "${containers[@]}" >/dev/null
     fi
     echo "$sum" >"$state"
-    echo "env-reload: $app yeni env ile yeniden baslatildi (${#containers[@]} container, $keys key)"
+    echo "env-reload: restarted $app with the new env (${#containers[@]} containers, $keys keys)"
     exit 0
 fi
 
-# --force-recreate: compose does not reliably hash env_file contents, so a plain
-# `up -d` can leave the container running with the previous env.
-# Pin the image the last deploy released. Without IMAGE_TAG the compose file
-# falls back to :latest, which on this host can be an old local image, so an
-# env change would silently roll the app back to stale code.
-release="$opt/$app/release.env"
-if [ -f "$release" ]; then
-    tag=$(sed -n 's/^IMAGE_TAG=//p' "$release" | tail -1)
-    if ! [[ "$tag" =~ ^[0-9a-f]{40}$ ]]; then
-        echo "env-reload: $release icinde gecerli IMAGE_TAG yok - recreate yapilmadi" >&2
-        exit 1
-    fi
-    export IMAGE_TAG="$tag"
-fi
-
-cd "$opt/$app"
-docker compose up -d --force-recreate
-
+# --force-recreate: compose does not hash env_file contents, so a plain
+# `up -d` can leave the containers on the previous env.
+docker compose --project-directory "$opt/$app" up -d --force-recreate
 echo "$sum" >"$state"
-echo "env-reload: $app yeni env ile guncellendi ($keys key)"
+echo "env-reload: recreated $app with the new env ($keys keys)"
