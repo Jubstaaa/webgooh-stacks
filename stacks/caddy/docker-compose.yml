@@ -1,0 +1,64 @@
+services:
+    caddy:
+        image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+        container_name: caddy
+        restart: unless-stopped
+        mem_limit: 256m
+        network_mode: host
+        configs:
+            - source: caddyfile
+              target: /etc/caddy/Caddyfile
+        healthcheck:
+            test: ['CMD', 'wget', '-q', '-O', '/dev/null', '-T', '3', 'http://127.0.0.1:2019/config/']
+            interval: 30s
+            timeout: 5s
+            retries: 3
+            start_period: 10s
+        security_opt: ['no-new-privileges:true']
+        logging:
+            driver: json-file
+            options:
+                max-size: 10m
+                max-file: '3'
+        volumes:
+            - data:/data
+            - config:/config
+
+configs:
+    caddyfile:
+        content: |
+            (scanner_paths) {
+                @scanner path *.php *.bak *.old *.sql *.env /.env* /.git/* /.aws/* /.ssh/* /wp-admin/* /wp-includes/* /wp-content/*
+                respond @scanner 404
+            }
+
+            (secure_headers) {
+                header {
+                    -Server
+                    -Via
+                    -X-Powered-By
+                }
+            }
+
+            www.acwistanbul.com {
+                import scanner_paths
+                import secure_headers
+                request_body {
+                    max_size 20MB
+                }
+                encode zstd gzip
+                reverse_proxy 127.0.0.1:3100 {
+                    header_up X-Forwarded-For {remote_host}
+                    header_up X-Real-IP {remote_host}
+                    header_up Cf-Connecting-IP {remote_host}
+                    header_down -X-Powered-By
+                }
+            }
+
+            acwistanbul.com {
+                redir https://www.acwistanbul.com{uri} permanent
+            }
+
+volumes:
+    data:
+    config:
