@@ -31,7 +31,6 @@ desired_event() {
     [[ -z $script_file ]] || script_path=$jobs/$script_file
     jq -cS --arg email "$NOTIFY_EMAIL" --rawfile script "$script_path" --argjson cats "$categories" '
         walk(if type == "string" then gsub("\\$\\{NOTIFY_EMAIL\\}"; $email) else . end)
-        | del(.replaces)
         | .category = ($cats[.category] // error("unknown category " + .category))
         | if .params.script_file then .params.script = $script | del(.params.script_file) else . end' "$file"
 }
@@ -58,20 +57,7 @@ for file in "$jobs"/events/*.json; do
     title=$(jq -r '.title' <<<"$want")
     seen[$title]=1
     live=$(live_by_title "$title")
-    old_live=""
-    while IFS= read -r old; do
-        [[ -n $old ]] || continue
-        seen[$old]=1
-        old_live+=$(live_by_title "$old")$'\n'
-    done < <(jq -r '.replaces[]?' "$file")
-    old_live=${old_live%$'\n'}
-    if [[ -n $live && -n $old_live ]]; then
-        echo "::error::$title and the event it replaces both exist; remove one in Cronicle first" >&2
-        failures=1
-    elif [[ -n $old_live ]]; then
-        echo "rename: $(jq -r .title <<<"$old_live") -> $title ($(drift_of "$want" "$old_live" | jq -r .))"
-        push_update "$(jq -r .id <<<"$old_live" | head -1)" "$want"
-    elif [[ -z $live ]]; then
+    if [[ -z $live ]]; then
         echo "create: $title"
         [[ $mode == plan ]] || api create_event "$want" >/dev/null || failures=1
     elif [[ -z $(drift_of "$want" "$live" | jq -r .) ]]; then
