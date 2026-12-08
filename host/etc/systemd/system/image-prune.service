@@ -1,0 +1,9 @@
+[Unit]
+Description=Remove dangling layers and unused third-party images
+OnFailure=notify-failure@%n.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/image-prune
+TimeoutStartSec=600

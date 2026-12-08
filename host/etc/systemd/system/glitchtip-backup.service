@@ -1,0 +1,9 @@
+[Unit]
+Description=pg_dump of GlitchTip into /opt/glitchtip/backups, before the restic backup
+OnFailure=notify-failure@%n.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/glitchtip-backup
+TimeoutStartSec=900

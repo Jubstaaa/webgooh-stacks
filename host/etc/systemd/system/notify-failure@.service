@@ -1,0 +1,7 @@
+[Unit]
+Description=Mail the status of %i after it failed
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/webgooh-jobs.env
+ExecStart=/usr/local/bin/notify-failure %i

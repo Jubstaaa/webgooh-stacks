@@ -16,28 +16,21 @@ templates:
     config:
       polling-interval: 60s
       execute:
-        command: /usr/local/bin/env-reload acw
+        command: /usr/local/bin/env-reload acw 1001
         timeout: 180
   - source-path: /etc/infisical-agent/templates/webgooh.tpl
     destination-path: /opt/webgooh/.env
     config:
       polling-interval: 60s
       execute:
-        command: /usr/local/bin/env-reload webgooh
-        timeout: 180
-  - source-path: /etc/infisical-agent/templates/portfolio.tpl
-    destination-path: /opt/portfolio/.env
-    config:
-      polling-interval: 60s
-      execute:
-        command: /usr/local/bin/env-reload portfolio
+        command: /usr/local/bin/env-reload webgooh 1001
         timeout: 180
   - source-path: /etc/infisical-agent/templates/statbox.tpl
     destination-path: /opt/statbox/.env
     config:
       polling-interval: 60s
       execute:
-        command: /usr/local/bin/env-reload statbox
+        command: /usr/local/bin/env-reload statbox 1001
         timeout: 180
   - source-path: /etc/infisical-agent/templates/beszel.tpl
     destination-path: /opt/beszel/.env
@@ -46,26 +39,12 @@ templates:
       execute:
         command: /usr/local/bin/env-reload beszel
         timeout: 180
-  - source-path: /etc/infisical-agent/templates/proxy.tpl
-    destination-path: /opt/proxy/proxy.env
-    config:
-      polling-interval: 60s
-      execute:
-        command: /usr/local/bin/deploy-proxy apply-env
-        timeout: 900
   - source-path: /etc/infisical-agent/templates/standup-mr.tpl
     destination-path: /opt/standup-mr/.env
     config:
       polling-interval: 60s
       execute:
-        command: /usr/local/bin/env-reload standup-mr
-        timeout: 180
-  - source-path: /etc/infisical-agent/templates/cronicle.tpl
-    destination-path: /opt/cronicle/.env
-    config:
-      polling-interval: 60s
-      execute:
-        command: /usr/local/bin/env-reload cronicle
+        command: /usr/local/bin/env-reload standup-mr 1000
         timeout: 180
   - source-path: /etc/infisical-agent/templates/cloudflared.tpl
     destination-path: /opt/cloudflared/.env
@@ -88,10 +67,10 @@ templates:
       execute:
         command: /usr/local/bin/env-reload glitchtip
         timeout: 300
-  - source-path: /etc/infisical-agent/templates/cronicle-sync.tpl
-    destination-path: /etc/webgooh-stacks/cronicle-sync.env
+  - source-path: /etc/infisical-agent/templates/jobs.tpl
+    destination-path: /etc/webgooh-jobs.env
     config:
       polling-interval: 60s
       execute:
-        command: /usr/bin/chmod 600 /etc/webgooh-stacks/cronicle-sync.env
+        command: /usr/bin/chmod 600 /etc/webgooh-jobs.env
         timeout: 30

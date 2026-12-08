@@ -1,0 +1,9 @@
+[Unit]
+Description=Run glitchtip-backup on schedule
+
+[Timer]
+OnCalendar=*-*-* 06:02:00 Europe/Istanbul
+Persistent=true
+
+[Install]
+WantedBy=timers.target

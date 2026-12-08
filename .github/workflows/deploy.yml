@@ -4,11 +4,6 @@ on:
     push:
         branches: [main]
     workflow_dispatch:
-        inputs:
-            ref:
-                description: Commit on main to deploy. Pass an older commit to roll back.
-                required: true
-                type: string
 
 permissions:
     contents: read
@@ -20,42 +15,39 @@ concurrency:
 jobs:
     deploy:
         name: deploy
-        if: vars.STACKS_DEPLOY == 'true' && (github.event_name == 'push' || github.actor == github.repository_owner)
+        if: github.event_name == 'push' || github.actor == github.repository_owner
         runs-on: ubuntu-24.04
         environment: Production
         timeout-minutes: 20
         steps:
-            - name: Check out the release commit
+            - name: Check out main
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ inputs.ref || github.sha }}
-                  fetch-depth: 0
                   persist-credentials: false
-
-            - name: Resolve the commit and require it to be on main
-              env:
-                  DEPLOY_REF: ${{ inputs.ref || github.sha }}
-              run: |
-                  sha=$(git rev-parse --verify "${DEPLOY_REF}^{commit}")
-                  if ! git merge-base --is-ancestor "$sha" origin/main; then
-                      echo "::error::$sha is not on main"
-                      exit 1
-                  fi
-                  echo "DEPLOY_SHA=$sha" >>"$GITHUB_ENV"
 
             - name: Re-run the gate on the exact commit
               run: scripts/check.sh
 
             - name: Pin the droplet host key
-              uses: Jubstaaa/deploy-actions/ssh@c1e9773e588c3ab0488d8118cfce3474cd0d54d2 # v4.0.0
+              uses: Jubstaaa/deploy-actions/ssh@498519e4e04b3d85ad7d5e404ba03cf7becd2a18 # v5.1.0
               with:
                   host: ${{ secrets.STACKS_DEPLOY_HOST }}
-                  user: root
+                  user: deploy
                   key: ${{ secrets.STACKS_DEPLOY_SSH_KEY }}
                   known-hosts: ${{ secrets.STACKS_DEPLOY_KNOWN_HOSTS }}
                   alias: droplet
 
-            - name: Deploy through the forced command
+            - name: Validate, install and start every stack
               run: |
-                  # shellcheck disable=SC2029
-                  ssh droplet "$DEPLOY_SHA"
+                  for dir in stacks/*/; do
+                      stack=$(basename "$dir")
+                      compose="docker compose --project-directory /opt/$stack"
+                      echo "::group::$stack"
+                      # shellcheck disable=SC2029
+                      ssh droplet "$compose -f - config -q" <"$dir/docker-compose.yml"
+                      # shellcheck disable=SC2029
+                      ssh droplet "cat >/opt/$stack/docker-compose.yml" <"$dir/docker-compose.yml"
+                      # shellcheck disable=SC2029
+                      ssh droplet "$compose up -d --wait --wait-timeout 180 --remove-orphans"
+                      echo "::endgroup::"
+                  done

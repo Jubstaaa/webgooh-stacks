@@ -2,8 +2,8 @@
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-backup=$here/../../jobs/scripts/restic-backup.sh
-restore_test=$here/../../jobs/scripts/restic-restore-test.sh
+backup=$here/../../host/usr/local/bin/restic-backup
+restore_test=$here/../../host/usr/local/bin/restic-restore-test
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
@@ -42,14 +42,11 @@ chmod +x "$work/restic" "$work/sqlite3"
 setup_opt() {
     opt=$work/opt
     rm -rf "$opt" "$work/state"
-    mkdir -p "$opt/acw/data/payload-data" "$opt/webgooh/data" "$opt/standup-mr/data" "$opt/beszel/data" \
-        "$opt/proxy/config/certs" "$opt/proxy/config/releases/r1" "$work/state"
+    mkdir -p "$opt/acw/data/payload-data" "$opt/webgooh/data" "$opt/standup-mr/data" "$opt/beszel/data" "$work/state"
     for db in acw/data/payload-data/acw webgooh/data/webgooh standup-mr/data/standup beszel/data/data; do
         echo data >"$opt/$db.db"
     done
     echo SECRET=x >"$opt/acw/.env"
-    echo key >"$opt/proxy/config/certs/site.key"
-    ln -s releases/r1 "$opt/proxy/config/current"
     : >"$work/calls.log"
 }
 
@@ -88,7 +85,7 @@ echo corrupt >"$opt/beszel/data/data.db"
 expect "a corrupt database snapshot fails" 1 "$backup"
 
 setup_opt
-FAKE_DROP='\.key$' expect "a snapshot without the origin keys fails" 1 "$backup"
+FAKE_DROP='acw/\.env$' expect "a snapshot without the acw env fails" 1 "$backup"
 grep -q 'restic forget' "$work/calls.log" && { echo "FAIL pruned after a bad snapshot"; failures=$((failures + 1)); }
 
 exit $((failures > 0))

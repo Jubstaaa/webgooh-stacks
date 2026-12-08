@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+export RESTIC_REPOSITORY=${RESTIC_REPOSITORY:-rclone:spaces:webgooh-backups/restic}
+export RESTIC_PASSWORD_FILE=${RESTIC_PASSWORD_FILE:-/root/.config/restic/password}
+export RCLONE_CONFIG=${RCLONE_CONFIG:-/root/.config/rclone/rclone.conf}
+RESTIC=${RESTIC:-restic}
+SQLITE=${SQLITE:-sqlite3}
+OPT=${OPT:-/opt}
+STAGE=${STAGE:-/var/lib/restic-stage}
+HOST_TAG=webgooh
+
+fail() {
+    echo "FAILED: $*"
+    exit 1
+}
+
+"$RESTIC" check --read-data-subset=10% || fail "restic check"
+
+target=$(mktemp -d /var/tmp/restic-restore-test.XXXXXX)
+trap 'rm -rf "$target"' EXIT
+"$RESTIC" restore latest --host "$HOST_TAG" --tag nightly --target "$target" \
+    --include "$STAGE" --include "$OPT/acw/.env" ||
+    fail "restic restore"
+
+for name in acw webgooh standup-mr beszel; do
+    db=$target$STAGE/$name.sqlite
+    [[ -s $db ]] || fail "restored database missing: $name"
+    [[ $("$SQLITE" "$db" 'PRAGMA integrity_check;') == ok ]] || fail "restored database corrupt: $name"
+done
+[[ -s $target$OPT/acw/.env ]] || fail "restored file missing: $OPT/acw/.env"
+
+echo "restore test passed: 4 databases intact, .env present"

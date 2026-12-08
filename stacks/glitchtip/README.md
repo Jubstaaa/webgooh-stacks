@@ -9,12 +9,11 @@ The stack is installed and running on the host. The compose file is deployed by 
 ```
 /opt/glitchtip/
   docker-compose.yml   deploy-managed
-  .env                 rendered by infisical-agent, root 0600
-  backup.sh            pg_dump backup, run by Cronicle
+  .env                 rendered by infisical-agent, root:deploy 0640
   backups/             dumps, owned by uid 999 (the postgres user), mode 0700
 ```
 
-The Postgres data lives in the named volume `pg-data`, deliberately outside `/opt`: the nightly `droplet backup` tars `/opt`, and a running Postgres data directory copies inconsistently. The consistent copy is the dump in `backups/`, which that tar includes.
+The Postgres data lives in the named volume `pg-data`, deliberately outside `/opt`: the nightly restic backup copies `/opt`, and a running Postgres data directory copies inconsistently. The consistent copy is the dump in `backups/`, which that backup includes.
 
 ### Environment
 
@@ -40,9 +39,8 @@ The limits are 384 MB for GlitchTip and 256 MB for Postgres, 640 MB in total, wi
 
 All of this is in place:
 
-- **Proxy.** The vhost `errors.webgooh.tech` is in `webgooh-proxy`. Ingestion paths (`/api/*/envelope/`, `/api/*/store/`, `/api/*/security/`; POST and OPTIONS only, 1 MB body limit) bypass Access; everything else needs the `Cf-Access-Jwt-Assertion` header. An anonymous `GET /` is answered with the backend `/_health/`, which only proves the web process is up, not the database.
-- **DNS.** A proxied A record to the droplet.
-- **Cloudflare Access.** `Webgooh Errors` protects the UI (policy `Webgooh Admin`); `Webgooh Errors ingestion` is a bypass for the three ingestion path patterns. `minidump` and OTLP `/v1/logs` are not used and stay closed.
+- **Ingress.** The Cloudflare Tunnel sends `errors.webgooh.tech` straight to `127.0.0.1:3020` (stack `cloudflared`). The DNS record is a proxied CNAME to the tunnel.
+- **Cloudflare Access.** `Webgooh Errors` protects the UI (policy `Webgooh Admin`). Bypass apps open only what must be public: `Webgooh Errors ingestion` for the three ingestion path patterns (`/api/*/envelope/`, `/api/*/store/`, `/api/*/security/`), `Webgooh Errors health` for `/_health/` (the uptime check; it only proves the web process is up, not the database), and `Webgooh Errors MCP` for `/mcp`, `/mcp/*` and `/.well-known/oauth-authorization-server*` and `/.well-known/oauth-protected-resource*`. MCP clients authenticate with GlitchTip's own OAuth; the consent page `/oauth/authorize/` stays behind Access, so the person approving a client is signed in to Access too. `minidump` and OTLP `/v1/logs` are not used and stay closed.
 - **Rate limiting.** One Cloudflare rule on `POST /api/*` for the host: 10 requests per 10 seconds per IP, blocked for 10 seconds. These are the free-plan limits, and regex operators are not available on that plan, so the rule matches the wildcard path.
 
 Checked from outside without an Access session: the UI answers 302 to the Access login, non-ingestion API paths answer 302, an ingestion POST reaches GlitchTip (403 without a DSN), and the 429 appears after the limit.
@@ -69,21 +67,11 @@ Outbound SMTP is closed on the droplet, so invitations show up as links in the U
 
 ## Deployment
 
-Compose changes ship through this repository (see the root README). Helper files such as `backup.sh` are not deployed; they are host-side copies.
+Compose changes ship through this repository (see the [root README](../../README.md#deployment)). The backup script is part of `host/` and installed by hand.
 
 ### Backup and restore
 
-`backup.sh` runs `pg_dump -Fc`, verifies the dump with `pg_restore --list` and keeps the last 7 files. The `/opt` tar of `droplet backup` then carries the dumps into the encrypted off-host copy.
-
-Status: the Cronicle job `glitchtip backup` does not exist yet. Its definition is `jobs/events/glitchtip-backup.json`, disabled until the restricted key below exists. `backup.sh` uses `docker exec`, so the job runs on the host over SSH, like `droplet backup`.
-
-Least-privilege option: do not reuse the root key of `droplet backup`. Create a separate key whose `authorized_keys` entry can run only this script:
-
-```
-restrict,command="/opt/glitchtip/backup.sh" ssh-ed25519 <public key> cronicle-glitchtip-backup
-```
-
-The one-time steps are in the root README (Cronicle jobs).
+`glitchtip-backup.timer` runs `/usr/local/bin/glitchtip-backup` (`host/usr/local/bin/glitchtip-backup`) every day at 06:02 Istanbul: `pg_dump -Fc`, verified with `pg_restore --list`, keeping the last 7 files. The restic backup at 06:45 carries the dumps into the encrypted off-host repository. A failure mails `NOTIFY_EMAIL` (see [Scheduled jobs](../../scripts/README.md#scheduled-jobs)).
 
 Restore:
 
@@ -96,7 +84,7 @@ docker exec glitchtip-postgres pg_restore -U glitchtip -d glitchtip --no-owner /
 docker compose up -d --wait
 ```
 
-An older dump comes from the off-host archive with `rclone copy spaces-crypt:encrypted/droplet/YYYY/MM/<archive>` (see the acw `RUNBOOK.md`, "Restore from the nightly backup").
+An older dump comes from the restic repository: `restic restore <snapshot> --include /opt/glitchtip/backups --target <dir>` with the flags in [Scheduled jobs](../../scripts/README.md#scheduled-jobs).
 
 ### Upgrade
 
@@ -104,7 +92,7 @@ The image tag stays on `glitchtip/glitchtip:6`. Read the [release blog](https://
 
 ```
 cd /opt/glitchtip
-./backup.sh
+systemctl start glitchtip-backup.service
 docker compose pull
 docker compose up -d --wait
 docker compose logs --tail 50 web

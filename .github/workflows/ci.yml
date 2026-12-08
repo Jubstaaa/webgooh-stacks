@@ -32,22 +32,16 @@ jobs:
                       git --redact --exit-code 1 /repo
 
             - name: Lint shell scripts
-              run: shellcheck -x scripts/*.sh scripts/lib/release-app.sh scripts/lib/prune-images.sh scripts/lib/release-site.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh host/usr/local/bin/env-reload
+              run: shellcheck -x scripts/*.sh scripts/test/*.sh host/usr/local/bin/*
 
             - name: Lint YAML
-              run: pipx run yamllint==1.37.1 -c .yamllint.yml stacks apps host .github renovate.json .yamllint.yml
+              run: pipx run yamllint==1.37.1 -c .yamllint.yml stacks host .github renovate.json .yamllint.yml
 
             - name: Resolve every stack and enforce the stack policy
               run: scripts/check.sh
 
             - name: Test the policy
               run: scripts/test/policy.test.sh
-
-            - name: Test the host deploy script
-              run: scripts/test/deploy-stacks.test.sh
-
-            - name: Test the Cronicle sync
-              run: scripts/test/sync-cronicle.test.sh
 
             - name: Test the host drift check
               run: scripts/test/host-drift.test.sh
@@ -58,11 +52,17 @@ jobs:
             - name: Test the restic backup and restore test
               run: scripts/test/restic-backup.test.sh
 
+            - name: Test the failure mail
+              run: scripts/test/notify-failure.test.sh
+
             - name: Install bats and sqlite3
-              run: sudo apt-get update -qq && sudo apt-get install -y -qq bats sqlite3 rsync
+              run: sudo apt-get update -qq && sudo apt-get install -y -qq bats sqlite3
 
-            - name: Test the app and site deploy scripts
-              run: bats scripts/test
+            - name: Test env-reload as root (it changes the owner of .env)
+              run: sudo bats scripts/test/env-reload.bats
 
-            - name: Test the SQLite snapshots as root (they switch to the database owner)
-              run: sudo bats scripts/test/release-app-snapshots.bats
+            - name: Test app-snapshot as root (it switches to the database owner)
+              run: sudo bats scripts/test/app-snapshot.bats
+
+            - name: Check the sudoers rules
+              run: sudo visudo -c -f host/etc/sudoers.d/app-snapshot
