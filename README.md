@@ -83,7 +83,7 @@ A Kamal app with SQLite databases gets snapshots from `app-snapshot` (`scripts/a
 
 ### Static sites
 
-`brief`, `hitslop` (tailwind-hitslop), `pixelguess` (pixel-guess), `portfolio`, `yasinrofcanin` (yasin-rofcanin) and `yasinrofcanin-beta` (yasin-rofcanin-site), served by webgooh-proxy from `/opt/proxy/sites/<site>`.
+`brief`, `hitslop` (tailwind-hitslop), `pixelguess` (pixel-guess), `portfolio` and `yasinrofcanin` (yasin-rofcanin) (yasin-rofcanin-site), served by webgooh-proxy from `/opt/proxy/sites/<site>`.
 
 `stacks/glitchtip/backup.sh` is run by Cronicle on the host from `/opt/glitchtip`. The deploy does not install helper files, only the compose file.
 
