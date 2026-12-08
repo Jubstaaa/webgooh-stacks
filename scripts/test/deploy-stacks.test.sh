@@ -146,6 +146,8 @@ flock -n 8
 expect "refuses while another deploy holds the lock" 1 "$sha_beta"
 flock -u 8
 
+commit alpha v1 >/dev/null
+
 echo "--- apps"
 commit_app() {
     mkdir -p "$repo/apps/delta"
