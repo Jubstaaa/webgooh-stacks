@@ -1,6 +1,6 @@
 services:
     beszel:
-        image: henrygd/beszel:0.18.7@sha256:a849ad80814b6a1a3be665304dcace5d4854b3bed7bde4dd1227e8ce1b82d477
+        image: henrygd/beszel:0.21.2@sha256:b0be90bd4aee2993fde763032a5098ce4386fba43cfe5031ec017b8d9e8c97a2
         container_name: beszel
         restart: unless-stopped
         mem_limit: 192m
@@ -23,7 +23,7 @@ services:
             - /opt/beszel/socket:/beszel_socket
 
     beszel-agent:
-        image: henrygd/beszel-agent:0.18.7@sha256:8874e2c53f9de5e063a6a80d6b617e20fa593ac5dc4eb4c6ce1f912f510f38f8
+        image: henrygd/beszel-agent:0.21.2@sha256:343254226ae57a5cc6f8c23c755b1464730aba2abc7043116a2e222711ec6e1a
         container_name: beszel-agent
         restart: unless-stopped
         mem_limit: 64m
