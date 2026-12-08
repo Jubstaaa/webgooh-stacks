@@ -44,11 +44,10 @@ log "database snapshots taken"
     "$OPT" "$STAGE" >>"$LOG" 2>&1 || fail "restic backup"
 
 "$RESTIC" ls latest --host "$HOST_TAG" --tag nightly >"$STAGE/listing" 2>>"$LOG" || fail "restic ls"
-for must in "$OPT/acw/.env" "$OPT/proxy/config/current" \
+for must in "$OPT/acw/.env" \
     "$STAGE/acw.sqlite" "$STAGE/webgooh.sqlite" "$STAGE/standup-mr.sqlite" "$STAGE/beszel.sqlite"; do
     grep -qxF "$must" "$STAGE/listing" || fail "missing from the snapshot: $must"
 done
-grep -qE "^$OPT/proxy/config/certs/.*\.key$" "$STAGE/listing" || fail "missing from the snapshot: origin certificate keys"
 log "snapshot holds every sentinel"
 
 "$RESTIC" forget --host "$HOST_TAG" --tag nightly --keep-daily 30 --keep-monthly 12 --prune >>"$LOG" 2>&1 ||

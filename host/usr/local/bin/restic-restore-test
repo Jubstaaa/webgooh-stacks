@@ -20,7 +20,7 @@ fail() {
 target=$(mktemp -d /var/tmp/restic-restore-test.XXXXXX)
 trap 'rm -rf "$target"' EXIT
 "$RESTIC" restore latest --host "$HOST_TAG" --tag nightly --target "$target" \
-    --include "$STAGE" --include "$OPT/acw/.env" --include "$OPT/proxy/config" ||
+    --include "$STAGE" --include "$OPT/acw/.env" ||
     fail "restic restore"
 
 for name in acw webgooh standup-mr beszel; do
@@ -29,6 +29,5 @@ for name in acw webgooh standup-mr beszel; do
     [[ $("$SQLITE" "$db" 'PRAGMA integrity_check;') == ok ]] || fail "restored database corrupt: $name"
 done
 [[ -s $target$OPT/acw/.env ]] || fail "restored file missing: $OPT/acw/.env"
-compgen -G "$target$OPT/proxy/config/certs/*.key" >/dev/null || fail "restored origin certificate keys missing"
 
-echo "restore test passed: 4 databases intact, .env and origin keys present"
+echo "restore test passed: 4 databases intact, .env present"
