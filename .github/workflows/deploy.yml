@@ -16,7 +16,7 @@ jobs:
     deploy:
         name: deploy
         if: github.event_name == 'push' || github.actor == github.repository_owner
-        runs-on: ubuntu-24.04
+        runs-on: ubuntu-26.04
         environment: Production
         timeout-minutes: 20
         steps:
