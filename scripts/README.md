@@ -70,7 +70,7 @@ systemd timers on the host run the host's jobs. Each unit and script is in `host
 | --- | --- | --- |
 | `glitchtip-backup` | daily 06:02 | `pg_dump` of GlitchTip into `/opt/glitchtip/backups`, see [the GlitchTip README](../stacks/glitchtip/README.md#backup-and-restore) |
 | `restic-backup` | daily 06:45 | SQLite snapshots and `/opt` into the restic repository `rclone:spaces:webgooh-backups/restic`, 30 daily and 12 monthly snapshots kept, checked for the irreplaceable files after every run. Log: `/var/log/restic-backup.log` |
-| `restic-restore-test` | 1st of the month 07:15 | `restic check` reading a tenth of the data, then the latest databases, `acw/.env` and the origin certificate keys restored into a scratch directory and verified |
+| `restic-restore-test` | 1st of the month 07:15 | `restic check` reading a tenth of the data, then the latest databases and `acw/.env` restored into a scratch directory and verified |
 | `image-prune` | Sundays 05:40 | dangling layers and third-party images no container uses. The apps' images stay with Kamal, which keeps the rollback image; `docker image prune -a` would remove it |
 | `host-drift` | daily 07:30 | the check above |
 
