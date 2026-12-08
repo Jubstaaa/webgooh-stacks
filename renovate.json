@@ -2,5 +2,20 @@
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
     "extends": [
         "github>Jubstaaa/configs"
+    ],
+    "packageRules": [
+        {
+            "description": "GlitchTip's own compose sample sets the Postgres major; move with it, through a dump and restore.",
+            "matchFileNames": [
+                "stacks/glitchtip/**"
+            ],
+            "matchPackageNames": [
+                "postgres"
+            ],
+            "matchUpdateTypes": [
+                "major"
+            ],
+            "enabled": false
+        }
     ]
 }

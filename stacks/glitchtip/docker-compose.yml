@@ -38,7 +38,7 @@ services:
             - ./backups:/backups
 
     web:
-        image: glitchtip/glitchtip:6.2.6@sha256:a3d8eb1b36c1e1603d55ab32711ea3dd8115874742a781a57391a62a16e0dff6
+        image: glitchtip/glitchtip:7.0.1@sha256:21e73ff06844268d9410c5bf3585fe125452608d1ff88f98d9a0405b9d9d2876
         container_name: glitchtip
         restart: unless-stopped
         mem_limit: 384m
@@ -47,7 +47,6 @@ services:
                 condition: service_healthy
         env_file: .env
         environment:
-            SERVER_ROLE: all_in_one
             ALLOWED_HOSTS: errors.webgooh.tech,127.0.0.1
             VALKEY_URL: ''
             GLITCHTIP_RETENTION_DAYS: '30'
@@ -77,8 +76,6 @@ services:
             options:
                 max-size: 10m
                 max-file: '3'
-        labels:
-            io.portainer.accesscontrol.teams: ${PORTAINER_TEAMS:-}
         ports:
             - '127.0.0.1:3020:8000'
         volumes:

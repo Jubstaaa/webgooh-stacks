@@ -1,6 +1,6 @@
 # glitchtip
 
-Self-hosted error tracking (GlitchTip 6 on Postgres 18, all-in-one, no Valkey) for the applications on the shared server, served at errors.webgooh.tech. Uptime monitoring stays elsewhere and is disabled here.
+Self-hosted error tracking (GlitchTip 7 on Postgres 18, one process, no Valkey) for the applications on the shared server, served at errors.webgooh.tech. Uptime monitoring stays elsewhere and is disabled here.
 
 ## Getting started
 
@@ -27,11 +27,10 @@ The keys are listed in `.env.example`.
 | `GLITCHTIP_DOMAIN` | Public URL | `https://errors.webgooh.tech` |
 | `DEFAULT_FROM_EMAIL` | Sender address | `errors@webgooh.tech` |
 | `EMAIL_URL` | Outgoing mail; outbound SMTP is blocked on the droplet, so `consolemail://` | `consolemail://` |
-| `PORTAINER_TEAMS` | Portainer access control label, empty if unused | empty |
 
 ### Resources
 
-Upstream recommends 512 MB of RAM and at least 256 MB for an all-in-one install, with about 30 GB of storage per million events a month ([install guide](https://glitchtip.com/documentation/install)). `VALKEY_URL=''` moves the task queue, cache and sessions into Postgres, so no Valkey container is needed; the upstream [sample compose](https://glitchtip.com/assets/compose.sample.yml) suggests the same for a 256-512 MB target, with log ingestion and uptime off. Postgres runs with `max_locks_per_transaction=512` as recommended.
+Upstream recommends 512 MB of RAM and at least 256 MB for a single-process install, with about 30 GB of storage per million events a month ([install guide](https://glitchtip.com/documentation/install)). `VALKEY_URL=''` moves the task queue, cache and sessions into Postgres, so no Valkey container is needed; the upstream [sample compose](https://glitchtip.com/assets/compose.sample.yml) suggests the same for a 256-512 MB target, with log ingestion and uptime off. Postgres runs with `max_locks_per_transaction=512` as recommended. Since GlitchTip 7 one process serves HTTP and runs the task worker and scheduler, so `SERVER_ROLE` is gone. `TRUSTED_PROXIES` keeps its default, `private`: cloudflared reaches the container through the Docker gateway, a private address.
 
 The limits are 384 MB for GlitchTip and 256 MB for Postgres, 640 MB in total, with typical use below that. `VTASKS_CONCURRENCY=8` and the Postgres settings (`shared_buffers=64MB`, `max_connections=40`) are starting values chosen for this server, not upstream recommendations: watch memory in Beszel and tune. Free RAM on the server is small (about 160 MB when last measured); if RAM plus swap cannot cover the limits, the droplet needs the next size up.
 
@@ -88,7 +87,7 @@ An older dump comes from the restic repository: `restic restore <snapshot> --inc
 
 ### Upgrade
 
-The image tag stays on `glitchtip/glitchtip:6`. Read the [release blog](https://glitchtip.com/blog/) before a major change. For a minor update on the host:
+Renovate proposes GlitchTip updates. Read the [release blog](https://glitchtip.com/blog/) before a major change. For a minor update on the host:
 
 ```
 cd /opt/glitchtip
@@ -98,7 +97,7 @@ docker compose up -d --wait
 docker compose logs --tail 50 web
 ```
 
-Migrations run on start. If something breaks, go back to the previous tag through a pull request and restore the dump if needed. A Postgres major upgrade is manual (dump, empty volume on the new version, restore); `postgres:18` is pinned on purpose.
+Migrations run on start. If something breaks, go back to the previous tag through a pull request and restore the dump if needed. Postgres follows the major of the upstream compose sample, which is 18; `renovate.json` holds back Postgres majors for this stack. Moving to a new major is manual: take a dump, start the new version on an empty volume, then restore the dump.
 
 ## Security notes
 
