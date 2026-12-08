@@ -41,7 +41,7 @@ The keys are listed in `.env.example`.
 
 ### Access
 
-The hub is reached through the Cloudflare Tunnel, behind Cloudflare Access; cloudflared validates the Access token before forwarding (stack `cloudflared`). `TRUSTED_AUTH_HEADER` takes the user from the `Cf-Access-Authenticated-User-Email` header, which is safe only while Access guards the hostname and the hub listens on loopback only. Only emails that exist as Beszel users get in. Removing the Access application requires dropping the variable in the same change. Sign out at `https://metrics.webgooh.tech/cdn-cgi/access/logout`: Beszel's own logout button ends only its browser session, and the header signs the next request straight back in.
+The hub is reached through the Cloudflare Tunnel, behind Cloudflare Access; cloudflared validates the Access token before forwarding (stack `cloudflared`). `TRUSTED_AUTH_HEADER` takes the user from the `Cf-Access-Authenticated-User-Email` header, which is safe only while Access guards the hostname and the hub listens on loopback only. `TRUSTED_PROXY_IPS` narrows it further to the gateway of the stack's network (pinned to `172.23.0.0/16`), the address through which the published loopback port reaches the hub. Only emails that exist as Beszel users get in. Removing the Access application requires dropping the variable in the same change. Sign out at `https://metrics.webgooh.tech/cdn-cgi/access/logout`: Beszel's own logout button ends only its browser session, and the header signs the next request straight back in.
 
 ## Deployment
 
