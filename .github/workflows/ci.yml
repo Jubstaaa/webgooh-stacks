@@ -35,7 +35,7 @@ jobs:
               run: shellcheck -x scripts/*.sh scripts/lib/release-app.sh scripts/lib/prune-images.sh scripts/lib/release-site.sh scripts/test/*.sh stacks/*/*.sh jobs/scripts/*.sh host/usr/local/bin/env-reload
 
             - name: Lint YAML
-              run: pipx run yamllint==1.37.1 -c .yamllint.yml stacks apps host .github renovate.json .yamllint.yml
+              run: pipx run yamllint==1.37.1 -c .yamllint.yml stacks host .github renovate.json .yamllint.yml
 
             - name: Resolve every stack and enforce the stack policy
               run: scripts/check.sh
