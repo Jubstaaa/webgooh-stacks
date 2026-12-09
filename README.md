@@ -16,7 +16,7 @@ The third-party stacks that run on the shared server under `/opt/<name>` (`stack
 flowchart LR
     PR[Pull request] --> CI[CI gate<br/>compose config, policy, gitleaks, tests]
     CI --> M[Merge to main]
-    M --> W[deploy workflow<br/>gate again]
+    M --> W[deploy workflow<br/>CI gate on the commit]
     W -->|ssh as deploy| S[/opt/stack/docker-compose.yml<br/>config -q, up -d --wait/]
 ```
 
@@ -69,7 +69,7 @@ shellcheck -x scripts/*.sh scripts/test/*.sh host/usr/local/bin/*
 
 ## Deployment
 
-Merges to `main` deploy every stack. The run fails if a compose file does not validate on the host or a stack does not come up healthy within 180 seconds.
+Merges to `main` that change a file under `stacks/` deploy every stack, after the CI gate passed on the merged commit; other merges deploy nothing. The run fails if a compose file does not validate on the host or a stack does not come up healthy within 180 seconds.
 
 ### Roll back
 

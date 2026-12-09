@@ -3,6 +3,7 @@ name: deploy
 on:
     push:
         branches: [main]
+        paths: ['stacks/**']
     workflow_dispatch:
 
 permissions:
@@ -13,9 +14,13 @@ concurrency:
     cancel-in-progress: false
 
 jobs:
+    ci:
+        if: github.event_name == 'push' || github.actor == github.repository_owner
+        uses: ./.github/workflows/ci.yml
+
     deploy:
         name: deploy
-        if: github.event_name == 'push' || github.actor == github.repository_owner
+        needs: ci
         runs-on: ubuntu-24.04
         environment: Production
         timeout-minutes: 20
@@ -24,9 +29,6 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   persist-credentials: false
-
-            - name: Re-run the gate on the exact commit
-              run: scripts/check.sh
 
             - name: Pin the droplet host key
               uses: Jubstaaa/deploy-actions/ssh@d78fde23767911d024976120dd3a8f32ef29d64a # v6.0.0
