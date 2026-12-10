@@ -14,8 +14,8 @@ jobs:
     doctor:
         permissions:
             contents: read
-        uses: Jubstaaa/deploy-actions/.github/workflows/doctor.yml@d78fde23767911d024976120dd3a8f32ef29d64a # v6.0.0
+        uses: Jubstaaa/deploy-actions/.github/workflows/doctor.yml@e36d3e3e6cf19216687886570530bd54fd468fa1 # v6.3.3
     title:
         permissions:
             pull-requests: read
-        uses: Jubstaaa/deploy-actions/.github/workflows/pr-title.yml@d78fde23767911d024976120dd3a8f32ef29d64a # v6.0.0
+        uses: Jubstaaa/deploy-actions/.github/workflows/pr-title.yml@e36d3e3e6cf19216687886570530bd54fd468fa1 # v6.3.3
