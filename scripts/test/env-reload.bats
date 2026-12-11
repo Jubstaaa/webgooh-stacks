@@ -46,6 +46,12 @@ FAKE
     [ ! -e "$FAKE_LOG" ]
 }
 
+@test "an app name outside [a-z0-9-] is refused" {
+    run "$reload" ../app
+    [ "$status" -eq 1 ]
+    [ ! -e "$FAKE_LOG" ]
+}
+
 @test "a compose stack's env is readable by the deploy group and the stack is recreated" {
     ENV_RELOAD_GROUP=nogroup run "$reload" app
     [ "$status" -eq 0 ]

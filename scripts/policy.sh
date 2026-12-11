@@ -38,6 +38,16 @@ for service in $(list '.services | keys[]'); do
         fail "$service: network_mode host needs an entry in the exceptions file"
     fi
 
+    if [[ $(list "$svc.cap_add // [] | length") != 0 ]] && ! excepted cap-add "$service"; then
+        fail "$service: cap_add needs an entry in the exceptions file"
+    fi
+
+    for namespace in pid ipc; do
+        if [[ $(list "$svc.$namespace // \"\"") == host ]] && ! excepted "$namespace-host" "$service"; then
+            fail "$service: $namespace host needs an entry in the exceptions file"
+        fi
+    done
+
     socket_mounts=$(list "[$svc.volumes[]? | select(.type == \"bind\") | select(.source | test(\"docker\\\\.sock\$\"))] | length")
     if (( socket_mounts > 0 )) && ! excepted docker-sock "$service"; then
         fail "$service: docker.sock mount needs an entry in the exceptions file"

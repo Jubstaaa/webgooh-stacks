@@ -1,0 +1,6 @@
+# SQLite databases that restic-backup snapshots and restic-restore-test verifies.
+# One per line: <name> <path under /opt>
+acw acw/data/payload-data/acw.db
+webgooh webgooh/data/webgooh.db
+standup-mr standup-mr/data/standup.db
+beszel beszel/data/data.db

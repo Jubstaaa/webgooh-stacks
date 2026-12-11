@@ -18,12 +18,12 @@ The deploy runs `docker compose --project-directory /opt/<stack>`, so project an
 
 ## Host configuration
 
-`host/` holds the host's own configuration at its path on the host: `host/etc/ssh/sshd_config.d/99-hardening.conf` is `/etc/ssh/sshd_config.d/99-hardening.conf`. It covers the infisical-agent config, templates and unit, `env-reload`, the scheduled jobs (their systemd units and scripts), sshd, fail2ban, ufw, Docker's `daemon.json`, and `authorized_keys`. No file holds a secret: templates name Infisical keys, and `authorized_keys` holds public keys. The address the failed-job mail comes from and the SMTP login live in Infisical, because this repository is public. Not covered: `rclone.conf` (crypt passwords).
+`host/` holds the host's own configuration at its path on the host: `host/etc/ssh/sshd_config.d/00-hardening.conf` is `/etc/ssh/sshd_config.d/00-hardening.conf`. It covers the infisical-agent config, templates and unit, `env-reload`, the scheduled jobs (their systemd units and scripts), sshd, fail2ban, ufw, Docker's `daemon.json`, and `authorized_keys`. No file holds a secret: templates name Infisical keys, and `authorized_keys` holds public keys. The address the failed-job mail comes from and the SMTP login live in Infisical, because this repository is public. Not covered: `rclone.conf` (crypt passwords).
 
 Nothing installs these files. A change is a pull request, and after the merge it is installed by hand, then reloaded:
 
 ```
-install -m 0644 host/etc/ssh/sshd_config.d/99-hardening.conf /etc/ssh/sshd_config.d/ && sshd -t && systemctl reload ssh
+install -m 0644 host/etc/ssh/sshd_config.d/00-hardening.conf /etc/ssh/sshd_config.d/ && rm -f /etc/ssh/sshd_config.d/99-hardening.conf && sshd -t && systemctl reload ssh
 ```
 
 `host-drift.timer` compares the host with `host/` on `main` every morning, and the script installed by hand (`scripts/installed-copies.txt`: `app-snapshot`) with its copy. It lists files that differ, are missing, or sit unlisted in a managed directory (the infisical-agent templates), by name only, and fails, so a hand edit on the host or an install that was forgotten shows up as a failed job and a mail.
@@ -35,7 +35,7 @@ systemd timers on the host run the host's jobs. Each unit and script is in `host
 | Timer | When (Istanbul) | What |
 | --- | --- | --- |
 | `glitchtip-backup` | daily 06:02 | `pg_dump` of GlitchTip into `/opt/glitchtip/backups`, see [the GlitchTip README](../stacks/glitchtip/README.md#backup-and-restore) |
-| `restic-backup` | daily 06:45 | SQLite snapshots and `/opt` into the restic repository `rclone:spaces:webgooh-backups/restic`, 30 daily and 12 monthly snapshots kept, checked for the irreplaceable files after every run. Log: `/var/log/restic-backup.log` |
+| `restic-backup` | daily 06:45 | SQLite snapshots of the databases listed in `host/etc/restic/databases` and `/opt` into the restic repository `rclone:spaces:webgooh-backups/restic`, 30 daily and 12 monthly snapshots kept, checked for the irreplaceable files after every run. Log: `/var/log/restic-backup.log` |
 | `restic-restore-test` | 1st of the month 07:15 | `restic check` reading a tenth of the data, then the latest databases and `acw/.env` restored into a scratch directory and verified |
 | `image-prune` | Sundays 05:40 | dangling layers and third-party images no container uses. The apps' images stay with Kamal, which keeps the rollback image; `docker image prune -a` would remove it |
 | `host-drift` | daily 07:30 | the check above |
@@ -45,6 +45,7 @@ Every job service has `OnFailure=notify-failure@%n.service`, which mails the uni
 Install or update, as root from a checkout of `main`:
 
 ```
+install -D -m 0644 host/etc/restic/databases /etc/restic/databases
 install -m 0755 host/usr/local/bin/{glitchtip-backup,restic-backup,restic-restore-test,image-prune,host-drift,notify-failure} /usr/local/bin/
 install -m 0644 host/etc/systemd/system/*.{service,timer} /etc/systemd/system/
 systemctl daemon-reload
