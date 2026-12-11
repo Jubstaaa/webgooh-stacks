@@ -47,12 +47,17 @@ expect "privileged fails" 1 "$(mutate '.privileged = true')"
 expect "public port fails" 1 "$(mutate '.ports = [{"host_ip":"0.0.0.0","published":"80"}]')"
 expect "unbound port fails" 1 "$(mutate '.ports = [{"published":"80"}]')"
 expect "host network fails" 1 "$(mutate '.network_mode = "host"')"
+expect "cap_add fails" 1 "$(mutate '.cap_add = ["NET_ADMIN"]')"
+expect "host pid namespace fails" 1 "$(mutate '.pid = "host"')"
+expect "host ipc namespace fails" 1 "$(mutate '.ipc = "host"')"
 expect "docker.sock mount fails" 1 "$(mutate '.volumes = [{"type":"bind","source":"/var/run/docker.sock","target":"/s"}]')"
 
 echo "network-host demo/app" >exceptions.txt
 expect "excepted host network passes" 0 "$(mutate '.network_mode = "host"')"
 echo "docker-sock demo/app" >exceptions.txt
 expect "excepted docker.sock passes" 0 "$(mutate '.volumes = [{"type":"bind","source":"/var/run/docker.sock","target":"/s"}]')"
+printf 'cap-add demo/app\npid-host demo/app\nipc-host demo/app\n' >exceptions.txt
+expect "excepted cap_add and host namespaces pass" 0 "$(mutate '.cap_add = ["NET_ADMIN"] | .pid = "host" | .ipc = "host"')"
 : >exceptions.txt
 
 : >stacks/demo/.env

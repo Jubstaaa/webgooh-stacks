@@ -23,6 +23,11 @@ env_path="$opt/$app/.env"
 state_dir=${ENV_RELOAD_STATE:-/var/lib/infisical-agent}
 state="$state_dir/$app.sha"
 
+if ! [[ $app =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
+    echo "env-reload: app '$app' is not a valid name" >&2
+    exit 1
+fi
+
 if ! [[ -z $uid || $uid =~ ^[0-9]+$ ]]; then
     echo "env-reload: uid '$uid' is not a number" >&2
     exit 1

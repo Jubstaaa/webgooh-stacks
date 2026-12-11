@@ -8,6 +8,7 @@ RESTIC=${RESTIC:-restic}
 SQLITE=${SQLITE:-sqlite3}
 OPT=${OPT:-/opt}
 STAGE=${STAGE:-/var/lib/restic-stage}
+DATABASES=${DATABASES:-/etc/restic/databases}
 LOG=${LOG:-/var/log/restic-backup.log}
 HOST_TAG=webgooh
 
@@ -28,11 +29,19 @@ snapshot_db() {
     res=$("$SQLITE" "$STAGE/$name.sqlite" 'PRAGMA integrity_check;')
     [[ $res == ok ]] || fail "integrity_check $name: $res"
 }
-snapshot_db acw "$OPT/acw/data/payload-data/acw.db"
-snapshot_db webgooh "$OPT/webgooh/data/webgooh.db"
-snapshot_db standup-mr "$OPT/standup-mr/data/standup.db"
-snapshot_db beszel "$OPT/beszel/data/data.db"
-log "database snapshots taken"
+[[ -r $DATABASES ]] || fail "missing database list $DATABASES"
+names=()
+sentinels=("$OPT/acw/.env")
+while read -r name path extra; do
+    [[ -z $name || $name == \#* ]] && continue
+    [[ $name =~ ^[a-z0-9][a-z0-9-]*$ && -n $path && -z $extra && $path != *..* ]] ||
+        fail "malformed line in $DATABASES: $name $path $extra"
+    snapshot_db "$name" "$OPT/$path"
+    names+=("$name")
+    sentinels+=("$STAGE/$name.sqlite")
+done <"$DATABASES"
+((${#names[@]})) || fail "no databases listed in $DATABASES"
+log "database snapshots taken: ${names[*]}"
 
 "$RESTIC" backup --host "$HOST_TAG" --tag nightly --one-file-system \
     --exclude cache \
@@ -44,8 +53,7 @@ log "database snapshots taken"
     "$OPT" "$STAGE" >>"$LOG" 2>&1 || fail "restic backup"
 
 "$RESTIC" ls latest --host "$HOST_TAG" --tag nightly >"$STAGE/listing" 2>>"$LOG" || fail "restic ls"
-for must in "$OPT/acw/.env" \
-    "$STAGE/acw.sqlite" "$STAGE/webgooh.sqlite" "$STAGE/standup-mr.sqlite" "$STAGE/beszel.sqlite"; do
+for must in "${sentinels[@]}"; do
     grep -qxF "$must" "$STAGE/listing" || fail "missing from the snapshot: $must"
 done
 log "snapshot holds every sentinel"

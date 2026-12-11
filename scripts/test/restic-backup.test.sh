@@ -52,7 +52,7 @@ setup_opt() {
 
 run() {
     local script=$1
-    env RESTIC="$work/restic" SQLITE="$work/sqlite3" OPT="$opt" STAGE="$work/stage" LOG="$work/backup.log" \
+    env RESTIC="$work/restic" DATABASES="${DATABASES:-$here/../../host/etc/restic/databases}" SQLITE="$work/sqlite3" OPT="$opt" STAGE="$work/stage" LOG="$work/backup.log" \
         FAKE_LOG="$work/calls.log" FAKE_STATE="$work/state" FAKE_DROP="${FAKE_DROP:-}" \
         "$script" >"$work/out" 2>&1
 }
@@ -87,5 +87,21 @@ expect "a corrupt database snapshot fails" 1 "$backup"
 setup_opt
 FAKE_DROP='acw/\.env$' expect "a snapshot without the acw env fails" 1 "$backup"
 grep -q 'restic forget' "$work/calls.log" && { echo "FAIL pruned after a bad snapshot"; failures=$((failures + 1)); }
+
+setup_opt
+printf '# nothing listed\n' >"$work/empty-list"
+DATABASES=$work/empty-list expect "an empty database list fails before any upload" 1 "$backup"
+grep -q 'restic backup' "$work/calls.log" && { echo "FAIL uploaded with no databases"; failures=$((failures + 1)); }
+
+setup_opt
+DATABASES=$work/missing-list expect "a missing database list fails" 1 "$backup"
+
+setup_opt
+printf 'acw ../etc/passwd\n' >"$work/bad-list"
+DATABASES=$work/bad-list expect "a path outside /opt is refused" 1 "$backup"
+
+setup_opt
+expect "backup for the restore test" 0 "$backup"
+DATABASES=$work/empty-list expect "the restore test fails on an empty database list" 1 "$restore_test"
 
 exit $((failures > 0))

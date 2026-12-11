@@ -8,6 +8,7 @@ RESTIC=${RESTIC:-restic}
 SQLITE=${SQLITE:-sqlite3}
 OPT=${OPT:-/opt}
 STAGE=${STAGE:-/var/lib/restic-stage}
+DATABASES=${DATABASES:-/etc/restic/databases}
 HOST_TAG=webgooh
 
 fail() {
@@ -23,11 +24,13 @@ trap 'rm -rf "$target"' EXIT
     --include "$STAGE" --include "$OPT/acw/.env" ||
     fail "restic restore"
 
-for name in acw webgooh standup-mr beszel; do
+mapfile -t names < <(awk '$1 !~ /^(#|$)/ { print $1 }' "$DATABASES")
+((${#names[@]})) || fail "no databases listed in $DATABASES"
+for name in "${names[@]}"; do
     db=$target$STAGE/$name.sqlite
     [[ -s $db ]] || fail "restored database missing: $name"
     [[ $("$SQLITE" "$db" 'PRAGMA integrity_check;') == ok ]] || fail "restored database corrupt: $name"
 done
 [[ -s $target$OPT/acw/.env ]] || fail "restored file missing: $OPT/acw/.env"
 
-echo "restore test passed: 4 databases intact, .env present"
+echo "restore test passed: ${#names[@]} databases intact, .env present"
