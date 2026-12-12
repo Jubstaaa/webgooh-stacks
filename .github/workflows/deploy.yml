@@ -31,7 +31,7 @@ jobs:
                   persist-credentials: false
 
             - name: Pin the droplet host key
-              uses: Jubstaaa/deploy-actions/ssh@9ee3dd32a0a1d33d1874a00594253a762225b4e4 # v7.0.2
+              uses: Jubstaaa/deploy-actions/ssh@e5963ff3911168bec6cac1e7734a4e5e5279c1fa # v7.1.2
               with:
                   host: ${{ secrets.STACKS_DEPLOY_HOST }}
                   user: deploy
