@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# SQLite snapshots for apps that deploy with Kamal, run by the deploy user
-# through one sudo rule (host/etc/sudoers.d/app-snapshot). Snapshots are taken
-# and restored as the database owner and checked with an integrity check:
-#   app-snapshot <app> snapshot <running-tag> <keep> <db>...
-#   app-snapshot <app> restore <tag> <keep> <db>...   (no container may run)
-#   app-snapshot <app> prune <keep> <db>...
 set -Eeuo pipefail
 
 OPT=${APP_SNAPSHOT_OPT:-/opt}

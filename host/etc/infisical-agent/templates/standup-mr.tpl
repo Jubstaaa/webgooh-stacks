@@ -1,4 +1,3 @@
-{{- /* Renders /opt/standup-mr/.env from standup-mr prod /. Keys are listed explicitly so the file keeps the order of the hand-written .env it replaced (byte-identical on first render, so env-reload does not recreate the container). */ -}}
 {{- with listSecrets "1a24fd4b-984c-4e2a-a2de-e4e31c0f4104" "prod" "/" -}}
 {{- range . }}{{ if eq .Key "PUBLIC_URL" }}PUBLIC_URL={{ .Value }}{{ "\n" }}{{ end }}{{ end -}}
 {{- range . }}{{ if eq .Key "ENCRYPTION_KEY" }}ENCRYPTION_KEY={{ .Value }}{{ "\n" }}{{ end }}{{ end -}}
