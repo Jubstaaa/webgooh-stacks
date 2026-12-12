@@ -1,18 +1,4 @@
 #!/usr/bin/env bash
-# Reload hook for the Infisical agent, which renders /opt/<app>/.env and then
-# calls this to put the new values into the running containers.
-#
-#   env-reload <app> <container-uid>   a Kamal app: the file belongs to that uid
-#                                       (0400) and its containers are restarted
-#   env-reload <stack>                  a compose stack: root:deploy 0640, so the
-#                                       deploy user's `docker compose` can read
-#                                       it, and the stack is recreated
-#
-# Two guards:
-#   - An empty render means a failed fetch. Applying it would take the service
-#     down, so refuse and leave the running containers on the previous env.
-#   - The agent may call this on every poll. Hash the file and exit early when
-#     it matches the last applied one.
 set -euo pipefail
 
 app=${1:?usage: env-reload <app> [<container-uid>]}
@@ -68,8 +54,6 @@ if [[ -n $uid ]]; then
     exit 0
 fi
 
-# --force-recreate: compose does not hash env_file contents, so a plain
-# `up -d` can leave the containers on the previous env.
 docker compose --project-directory "$opt/$app" up -d --force-recreate
 echo "$sum" >"$state"
 echo "env-reload: recreated $app with the new env ($keys keys)"

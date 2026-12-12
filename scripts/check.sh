@@ -18,7 +18,5 @@ for dir in stacks/*/; do
     echo "::endgroup::"
 done
 
-# A host/ change is installed by hand; an authorized_keys without the owner
-# key would lock root out (it happened once), so refuse it here.
 grep -qE '^ssh-ed25519 [A-Za-z0-9+/=]+ owner$' host/root/.ssh/authorized_keys ||
     { echo "::error::host/root/.ssh/authorized_keys has no owner key"; exit 1; }
